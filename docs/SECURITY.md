@@ -29,8 +29,7 @@ so old JWTs do not preserve revoked roles. Disabled or suspended users are rejec
 
 Task 008D serializes bootstrap and role changes through a database guard row
 before reading the active-admin count. Separate-session SQLite tests cover
-concurrent bootstrap and simultaneous demotions. PostgreSQL execution remains
-unverified; no account deactivation or deletion API is exposed.
+concurrent bootstrap and simultaneous demotions. PostgreSQL bootstrap race and final-admin protection were tested in Task 008E-PG; no account deactivation or deletion API is exposed.
 
 ## Event producers
 
@@ -76,7 +75,7 @@ The Task 008D migration path validates an unversioned original backend schema
 before adoption and upgrade. Existing historical public ingestion credentials
 do not exist, so each legitimate producer must be provisioned. See
 [database migrations and transactions](DATABASE_MIGRATIONS_AND_TRANSACTIONS.md).
-No PostgreSQL migration or deployment has been verified.
+PostgreSQL migrations were verified locally; deployment guarantees remain unverified.
 
 ## Remaining limits
 
@@ -85,5 +84,4 @@ Task 008C reconciles persistent incidents. Task 008D uses database-backed guards
 for bootstrap, role changes, and same-identity reconciliation. Bootstrap and its
 audit row now share one transaction, as do role changes and supported analyst
 updates. SQLite concurrent operations have isolated regression tests. A
-database-level immutable audit policy is not implemented. Production readiness
-and PostgreSQL compatibility remain unverified.
+database-level immutable audit policy is not implemented. Production readiness remains unverified. PostgreSQL local verification is described in FINAL_BACKEND_REVIEW.md.

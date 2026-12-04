@@ -12,7 +12,7 @@ Sentinel monitors authentication activity in real time, ingests structured login
 ## Architecture & Technology Stack
 
 - **Backend Framework:** FastAPI + Starlette (ASGI)
-- **Database & Persistence:** SQLAlchemy 2.0 ORM with SQLite for local development; PostgreSQL requires the optional driver and separate verification
+- **Database & Persistence:** SQLAlchemy 2.0 ORM with SQLite for local development; PostgreSQL 16.16 verified locally with the optional driver
 - **Authentication & RBAC:** PyJWT (HS256) + Salted Bcrypt
 - **Data Validation:** Pydantic v2 (Strict Schema Contracts)
 - **Testing:** Pytest; run the full suite using the pinned development dependencies
@@ -88,8 +88,12 @@ database adoption path, transaction policy, and recovery limits are in
 - [Backend to Detection Engine Integration Contract](docs/BACKEND_DETECTION_INTEGRATION.md)
 - [Final Handover Report](docs/HANDOVER_REPORT.md)
 - [Authentication Event Contract v1](docs/EVENT_SCHEMA.md)
-- [Proposed Ingestion API Contract](docs/API_CONTRACTS.md)
+- [Implemented Ingestion API Contract](docs/API_CONTRACTS.md)
 - [Offline Detection Pipeline](docs/DETECTION_PIPELINE.md)
 - [Offline Incident Correlation](docs/INCIDENT_CORRELATION.md)
 - [Deterministic Risk Scoring](docs/RISK_SCORING.md)
 - [Authentication Attack Simulator](docs/ATTACK_SIMULATOR.md)
+
+## Final backend integration review
+
+See [review and verification](docs/FINAL_BACKEND_REVIEW.md) and [complete API reference](docs/BACKEND_API_REFERENCE.md). Detection is rule-based; no trained ML model, real website telemetry connector, or Windows monitoring agent is implemented.

@@ -1,10 +1,11 @@
 """Complete End-to-End System Integration and Scenario Testing for Phase 6."""
 
 from datetime import datetime, timedelta, timezone
+import os
 import time
 from fastapi.testclient import TestClient
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -20,16 +21,31 @@ from backend.services.producer_service import provision_producer
 
 @pytest.fixture
 def e2e_client_and_db():
-    """Setup isolated in-memory test database with seeded analyst user."""
-    test_engine = create_engine(
-        "sqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-        future=True,
-    )
-    with test_engine.connect() as conn:
-        conn.exec_driver_sql("PRAGMA foreign_keys=ON")
+    """Setup isolated test database with seeded analyst user."""
+    postgres_url = os.environ.get("SENTINEL_POSTGRES_TEST_URL")
+    if postgres_url:
+        from sqlalchemy.engine import make_url
 
+        parsed = make_url(postgres_url)
+        if (parsed.get_backend_name() != "postgresql" or parsed.host not in {"127.0.0.1", "localhost"}
+                or parsed.port != 55439 or parsed.database != "sentinel_task008e_test"):
+            raise RuntimeError("PostgreSQL tests require the dedicated local sentinel_task008e_test database")
+        test_engine = create_engine(postgres_url, future=True)
+    else:
+        test_engine = create_engine(
+            "sqlite:///:memory:",
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+            future=True,
+        )
+    if test_engine.dialect.name == "sqlite":
+        with test_engine.connect() as conn:
+            conn.exec_driver_sql("PRAGMA foreign_keys=ON")
+
+    if test_engine.dialect.name == "postgresql":
+        tables = ", ".join(f'"{table.name}"' for table in Base.metadata.sorted_tables)
+        with test_engine.begin() as connection:
+            connection.execute(text(f"TRUNCATE TABLE {tables} RESTART IDENTITY CASCADE"))
     Base.metadata.create_all(bind=test_engine)
     TestingSessionLocal = sessionmaker(bind=test_engine, expire_on_commit=False)
 
@@ -53,7 +69,12 @@ def e2e_client_and_db():
         yield test_client, TestingSessionLocal
 
     app.dependency_overrides.clear()
-    Base.metadata.drop_all(bind=test_engine)
+    if test_engine.dialect.name == "sqlite":
+        Base.metadata.drop_all(bind=test_engine)
+    else:
+        tables = ", ".join(f'"{table.name}"' for table in Base.metadata.sorted_tables)
+        with test_engine.begin() as connection:
+            connection.execute(text(f"TRUNCATE TABLE {tables} RESTART IDENTITY CASCADE"))
     test_engine.dispose()
 
 

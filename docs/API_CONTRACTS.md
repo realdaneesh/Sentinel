@@ -1,4 +1,4 @@
-# Proposed ingestion API contract
+# Implemented ingestion API contract
 
 Status: v1 payload and response contract, now implemented by the backend. Payload
 definitions are in [EVENT_SCHEMA.md](EVENT_SCHEMA.md). Task 008B adds producer
@@ -149,6 +149,4 @@ the count. It returns `{rule_id, triggered, failed_attempts, reason}` only.
    the original offline detector integration guidance.
 5. Run `python -m pytest -q` from the repository root. Contract fixture validation
    uses only the standard library plus the existing pytest dependency. The adapter
-   integration test verifies compatibility with the unchanged detector. Backend
-   concurrency, HTTP errors, and storage guarantees still need implementation
-   and integration tests in Tanish's work.
+   integration test verifies compatibility with the unchanged detector. Backend concurrency, HTTP errors and storage guarantees now have integration tests. See [API reference](BACKEND_API_REFERENCE.md) for the complete implemented route and schema inventory.

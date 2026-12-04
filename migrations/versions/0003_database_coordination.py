@@ -25,7 +25,9 @@ def upgrade() -> None:
     op.execute("INSERT INTO administrator_guards (id, lock_version) VALUES (1, 0)")
     # Original alert creation could repeat after acknowledgement. Preserve all
     # rows, but make only the newest alert in each incident/type current.
-    op.execute("UPDATE alerts SET is_current = 0 WHERE alert_id IN ("
+    # Use a SQL boolean literal: PostgreSQL does not implicitly assign integer
+    # values to BOOLEAN columns (SQLite accepts 0/1 for both types).
+    op.execute("UPDATE alerts SET is_current = false WHERE alert_id IN ("
                "SELECT alert_id FROM (SELECT alert_id, ROW_NUMBER() OVER ("
                "PARTITION BY incident_id, alert_type ORDER BY created_at DESC, alert_id DESC"
                ") AS rn FROM alerts) ranked WHERE rn > 1)")

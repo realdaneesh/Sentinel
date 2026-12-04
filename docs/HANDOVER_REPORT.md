@@ -205,3 +205,7 @@ All tests pass with zero failures and zero regressions:
 1. **Code Review:** Review `Sentinel/backend/` and `docs/HANDOVER_REPORT.md` on branch `feature/backend-api`.
 2. **PR Creation & Merge:** Merge `feature/backend-api` into `main`.
 3. **Frontend Integration:** Connect the React frontend application to the implemented REST endpoints (`/api/v1/auth`, `/api/v1/events`, `/api/v1/incidents`, `/api/v1/alerts`).
+
+## Backend integration review update
+
+The current backend integration verification and merge preparation supersede earlier future-backend guidance: see FINAL_BACKEND_REVIEW.md and BACKEND_API_REFERENCE.md. Real authentication telemetry integration remains future work.

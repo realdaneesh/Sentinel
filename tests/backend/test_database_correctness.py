@@ -75,6 +75,32 @@ def test_fresh_migration_tracks_revision_and_matches_models(tmp_path):
     engine.dispose()
 
 
+def test_upgrade_from_0002_keeps_only_latest_duplicate_alert_current(tmp_path):
+    url = f"sqlite:///{(tmp_path / 'from-0002.db').as_posix()}"
+    command.upgrade(config_for(url), "0002")
+    engine = create_engine(url)
+    stamp = "2026-11-14 12:00:00"
+    with engine.begin() as connection:
+        connection.execute(text(
+            "INSERT INTO incidents (incident_id,title,description,user_id,incident_type,risk_score,"
+            "severity,status,start_time,end_time,signals,explanations,created_at,updated_at) "
+            "VALUES ('migration-incident','Synthetic','', 'synthetic-user','test',75,'CRITICAL',"
+            "'open',:t,:t,'[]','[]',:t,:t)"), {"t": stamp})
+        connection.execute(text(
+            "INSERT INTO alerts (alert_id,incident_id,alert_type,severity,message,is_acknowledged,"
+            "is_current,created_at,updated_at) VALUES "
+            "('older','migration-incident','THREAT','HIGH','older',0,1,:t,:t), "
+            "('newer','migration-incident','THREAT','CRITICAL','newer',0,1,:newer,:newer)"),
+            {"t": stamp, "newer": "2026-11-14 12:01:00"})
+    command.upgrade(config_for(url), "head")
+    with engine.connect() as connection:
+        current = set(connection.execute(text(
+            "SELECT alert_id FROM alerts WHERE is_current = true")).scalars())
+        assert current == {"newer"}
+        assert MigrationContext.configure(connection).get_current_revision() == "0003"
+    engine.dispose()
+
+
 def test_testing_startup_does_not_initialize_default_database(monkeypatch):
     from backend import main
 

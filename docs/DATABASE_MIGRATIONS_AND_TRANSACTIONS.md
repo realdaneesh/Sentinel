@@ -44,7 +44,7 @@ present. A missing SQLite file is rejected before opening a connection.
 Testing-mode API startup does not initialize the default database; tests create
 their own isolated database fixtures.
 Automatic downgrades are intentionally unsupported because they would discard
-investigation or coordination state. PostgreSQL migration execution is unverified.
+investigation or coordination state. PostgreSQL 16.16 fresh and 0002-to-0003 migrations were verified in a disposable cluster in Task 008E-PG.
 
 ## Transactions and recovery
 
@@ -87,8 +87,7 @@ so a multi-identity command can partially complete and may safely be rerun.
 
 SQLite tests use independent file-backed sessions to verify concurrent replay,
 same-identity reconciliation, bootstrap, and final-admin demotion. SQLite
-serializes writers broadly. PostgreSQL uses targeted row locking but has not
-been exercised against an isolated server. Lock timeouts and persistent storage
+serializes writers broadly. PostgreSQL uses targeted row locking and was exercised against a disposable PostgreSQL 16.16 cluster. Lock timeouts and persistent storage
 outages can leave events pending for operator retry. This design does not provide
 automatic background retries, PostgreSQL deployment guarantees, or a
 database-level immutable audit log. Direct SQL writes that bypass these
