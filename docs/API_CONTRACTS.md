@@ -1,10 +1,33 @@
-# Proposed ingestion API contract
+# Implemented ingestion API contract
 
-Status: design for Tanish's ingestion implementation; no FastAPI routes, database
-code, or scoring pipeline are implemented here. Payload definitions are in
-[EVENT_SCHEMA.md](EVENT_SCHEMA.md). API authentication/authorization must be agreed
-separately before deployment; `source` is producer metadata, not an authorization
-claim.
+Status: v1 payload and response contract, now implemented by the backend. Payload
+definitions are in [EVENT_SCHEMA.md](EVENT_SCHEMA.md). Task 008B adds producer
+authentication to every HTTP ingestion route. `source` is metadata checked against
+the authenticated producer's assigned source, never a credential.
+Task 008D implements event-ID-targeted concurrent replay and strict duplicate-key
+and optional-null validation. See
+[database migrations and transactions](DATABASE_MIGRATIONS_AND_TRANSACTIONS.md)
+for the transaction and recovery policy.
+
+## Authentication added in Task 008B
+
+`POST /events`, `POST /api/v1/events`, and `POST /api/v1/events/login` require
+`X-Sentinel-Producer-Key: <provisioned key>`. These keys are separate from user JWTs.
+Missing, invalid, or revoked keys return 401 before ingestion; a valid key for
+another `source` returns 403. Neither condition persists an event or runs detection.
+See [SECURITY.md](SECURITY.md) for provisioning, rotation, and revocation. The v1
+event JSON and authorized replay/conflict behavior are unchanged.
+
+## Processing changes in Task 008C
+
+Task 008C accepts future-dated v1 events but leaves them with
+`detection_result: null` and persisted `detection_status: pending` until a later
+explicit processing time. Authorized ingestion of late events reevaluates the
+affected exact identity. The local `reevaluate-due` command can advance pending
+events without an HTTP endpoint. Incident and alert list endpoints now default to
+current records and accept `include_historical=true`; detail endpoints can still
+retrieve historical records by ID. These are backend orchestration changes, not
+changes to the v1 event payload or replay/conflict keys.
 
 ## POST /events
 
@@ -19,18 +42,24 @@ For a new event, respond **201 Created** only after durable persistence:
 {"schema_version":"1.0","event_id":"evt-001","status":"accepted","detection_result":null}
 ```
 
-Acceptance means stored, not scored or proven safe. Detection may run later.
-`detection_result` stays null until result orchestration exists; subsequently it
-may hold the envelope specified in EVENT_SCHEMA.md. A rule execution failure after
-storage must not erase the accepted event. Future retry/queue behavior is backend
-work and is not implemented here.
+Acceptance means stored, not scored or proven safe. Eligible events normally
+receive the detection envelope specified in EVENT_SCHEMA.md in this response.
+Future-dated events retain a null result until reevaluation. A rule execution
+failure after storage does not erase the accepted event; the stored event is
+`failed` or remains `pending` if failure-status persistence also fails. Local
+`reevaluate-due` retries either state. Automatic queue processing is not implemented.
+The POST response confirms durable acceptance: a non-null `detection_result`
+means detection completed, while null means deferred or failed processing.
+An authorized viewer or analyst can query `GET /api/v1/events/{event_id}` and
+read `detection_status` (`pending`, `evaluated`, or `failed`) to distinguish those
+states. Producer keys alone do not authorize that read.
 
 An identical retry returns **200 OK** with `status: "duplicate"`, the original
-`event_id`, response `schema_version: "1.0"`, and `detection_result: null` until
-orchestration exists. Do not insert a second event or dispatch detection again.
+`event_id`, response `schema_version: "1.0"`, and the currently stored
+`detection_result` (possibly null). Do not insert a second event or dispatch detection again.
 The request body's `event_id` is the idempotency key; no separate
 `Idempotency-Key` header is defined. Enforce this with a database uniqueness
-constraint and atomic conflict handling, including concurrent requests. Duplicate
+constraint and event-ID-targeted conflict handling, including concurrent requests. Duplicate
 comparison and retention semantics are specified in EVENT_SCHEMA.md.
 
 An existing ID with a different validated payload returns **409 Conflict**:
@@ -63,17 +92,15 @@ Validation detail codes: `required`, `unknown_field`, `invalid_type`,
 `field: "$"` and `code: "invalid_type"`. Validation takes precedence over
 duplicate/conflict lookup. Clients must branch on status/codes, not message text.
 
-## Integration guide for Tanish
+## Historical integration guidance
 
-1. Implement validation and atomic persistence against the event contract. Keep
-   `user_id`, `timestamp`, and source metadata intact. Deduplicate before loading
-   history for detection; the current rule counts each supplied row.
-2. Fetch unique events for the exact user in the inclusive interval
-   `[evaluation_time - 15 minutes, evaluation_time]`. Capture one aware UTC
-   evaluation time. Include the newly accepted event once if it lies in that
-   interval. Future events must not count. Late events outside this interval do
-   not count for a current-time evaluation; historical replay requires an explicit
-   historical evaluation time and the corresponding history.
+1. Validate and atomically persist the event contract. Keep `user_id`,
+   `timestamp`, and source metadata intact. Deduplicate before loading history.
+2. Read all eligible events for the exact user at a nondecreasing, aware UTC
+   processing time. Build inclusive 15-minute burst windows per event and use
+   all strictly earlier successes for novelty. Future events do not enter either
+   input. Late events trigger full identity recomputation. Historical what-if
+   analysis uses the offline engine and does not mutate persisted current state.
 3. Adapt wire records to the existing function; do not pass raw JSON directly:
 
 ```python
@@ -118,9 +145,8 @@ the count. It returns `{rule_id, triggered, failed_attempts, reason}` only.
    `failed_login_burst` only when this rule's `triggered` flag is true; it assigns
    35 points by default. A non-triggered rule supplies no signal. The scorer's
    result is internal and must be explicitly adapted into the event-level
-   envelope. No adapter or envelope generation has been added to production code.
+   envelope. The backend now implements envelope generation; this paragraph retains
+   the original offline detector integration guidance.
 5. Run `python -m pytest -q` from the repository root. Contract fixture validation
    uses only the standard library plus the existing pytest dependency. The adapter
-   integration test verifies compatibility with the unchanged detector. Backend
-   concurrency, HTTP errors, and storage guarantees still need implementation
-   and integration tests in Tanish's work.
+   integration test verifies compatibility with the unchanged detector. Backend concurrency, HTTP errors and storage guarantees now have integration tests. See [API reference](BACKEND_API_REFERENCE.md) for the complete implemented route and schema inventory.
