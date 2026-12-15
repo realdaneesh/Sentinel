@@ -8,7 +8,7 @@
 
 ## 1. System Overview
 
-Sentinel monitors authentication activity in real time, ingests structured login events, evaluates threats using deterministic rules and heuristic risk scoring, correlates multi-stage attack episodes into actionable security incidents, and dispatches prioritized alerts to security analysts via protected REST APIs.
+Sentinel ingests structured authentication events, evaluates them using deterministic rules and heuristic risk scoring, and makes correlated incidents and persisted alerts available through protected REST APIs.
 
 ```mermaid
 flowchart TD
@@ -27,7 +27,7 @@ flowchart TD
         EventService["EventService (Deduplication, Conflict Check)"]
         IncidentService["IncidentService (Lifecycle, Filtering)"]
         AlertService["AlertService (Priority, Deduplication)"]
-        AuditService["AuditService (Immutable Logging)"]
+        AuditService["AuditService (Transactional Audit Records)"]
         Adapter["DetectionAdapter (Historical Fetch & Dispatch)"]
     end
     
@@ -154,7 +154,7 @@ The relational schema is implemented with SQLAlchemy 2.0 ORM:
 | `POST` | `/api/v1/auth/login` | Public | Obtain Bearer JWT token |
 | `GET` | `/api/v1/auth/me` | Bearer Token | View current user profile |
 | `GET` | `/api/v1/auth/users` | `admin` | List registered users |
-| `PATCH` | `/api/v1/auth/users/{user_id}/role` | `admin` | Change role; sequential final-admin guard, with concurrent updates pending database enforcement |
+| `PATCH` | `/api/v1/auth/users/{user_id}/role` | `admin` | Change role with a database-backed final-admin guard |
 
 ### Ingestion & Events (`/api/v1/events` and root `/events`)
 | Method | Path | Auth / Role | Description |
@@ -174,7 +174,7 @@ The relational schema is implemented with SQLAlchemy 2.0 ORM:
 ### Alert Management (`/api/v1/alerts`)
 | Method | Path | Auth / Role | Description |
 |---|---|---|---|
-| `GET` | `/api/v1/alerts` | `viewer`+ | List alerts ordered by priority & status |
+| `GET` | `/api/v1/alerts` | `viewer`+ | List alerts ordered by acknowledgement state then recency |
 | `GET` | `/api/v1/alerts/{id}` | `viewer`+ | Alert detail with linked incident |
 | `PATCH`| `/api/v1/alerts/{id}` | `analyst`, `admin` | Acknowledge alert |
 
@@ -188,8 +188,8 @@ The relational schema is implemented with SQLAlchemy 2.0 ORM:
 ## 4. Setup & Running Instructions
 
 ### Prerequisites
-- Python 3.10+
-- Dependencies: `fastapi`, `uvicorn`, `sqlalchemy`, `pydantic`, `pydantic-settings`, `bcrypt`, `pyjwt`, `httpx`, `pytest`
+- Python 3.14 is the documented development environment.
+- See [setup and dependency files](../README.md#windows-powershell-development-setup) for runtime, test and optional PostgreSQL requirements.
 
 ### Environment Configuration
 Copy `.env.example` to `.env`:
@@ -203,9 +203,10 @@ DATABASE_URL=sqlite:///./sentinel.db
 
 `SECRET_KEY` has no usable default. Generate a stable random value and store it
 outside version control. Bootstrap, producer keys, required headers, and simulator
-controls are documented in [SECURITY.md](SECURITY.md). PostgreSQL deployment and
-migrations have not been verified. The example signing-key placeholder is invalid
-until replaced.
+controls are documented in [SECURITY.md](SECURITY.md). PostgreSQL migrations and
+selected scenarios were verified in a disposable PostgreSQL 16.16 cluster. See the
+[review](FINAL_BACKEND_REVIEW.md) for coverage and deployment limits. Replace the
+invalid example signing-key placeholder before starting Sentinel.
 
 Task 008C adds incident and alert columns. Task 008D adds versioned Alembic
 migrations and persistent coordination tables. Existing original backend databases
@@ -219,7 +220,7 @@ Incident and alert list APIs default to current records and support
 ### Running the API Server
 Start the development server with Uvicorn:
 ```bash
-uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000
+uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
 ```
 - Interactive API documentation (Swagger UI): `http://localhost:8000/docs`
 - ReDoc documentation: `http://localhost:8000/redoc`
@@ -227,14 +228,14 @@ uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000
 ### Running Tests
 Execute the full test suite (Person A + Person B):
 ```bash
-pytest Sentinel -o pythonpath=Sentinel
+python -m pytest -q
 ```
 
 ---
 
 ## 5. Measured Performance & Benchmarks
 
-Benchmarked using 30 rapid sequential event ingestion requests with in-memory SQLite:
+Historical benchmark using 30 sequential event ingestion requests with in-memory SQLite. Treat the figures as a smoke measurement. Production capacity and full-history scaling require separate tests.
 - **Throughput:** ~134.3 events/second
 - **Average Response Time:** ~7.45 ms/event (including payload validation, atomic database transaction, historical index lookup, detection rule execution, and response serialization).
 
@@ -249,3 +250,5 @@ Benchmarked using 30 rapid sequential event ingestion requests with in-memory SQ
 ## Task 008F status
 
 See FINAL_BACKEND_REVIEW.md for current verification and limitations and BACKEND_API_REFERENCE.md for actual routes and schemas. Detection is deterministic rules and heuristic scoring. No trained ML model, website connector or Windows monitoring agent is implemented. PostgreSQL 16.16 was verified in a disposable cluster in Task 008E-PG.
+
+The [authentication telemetry architecture](AUTHENTICATION_TELEMETRY_ARCHITECTURE.md) records current cross-source identity findings and proposed live integrations. The [roadmap](DEVELOPMENT_ROADMAP.md) and [security gates](SECURITY.md#real-world-telemetry-gates-task-009a) describe when to connect an authentication source.

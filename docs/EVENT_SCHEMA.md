@@ -1,16 +1,15 @@
 # Authentication event contract v1
 
-Status: proposed shared contract. Ingestion, persistence, and result orchestration
-are not implemented by this document. The existing failed-login rule is implemented
-separately in `services/detection/rules.py`; standalone signal scoring is described
-in [RISK_SCORING.md](RISK_SCORING.md).
+The backend implements this v1 contract. See the [ingestion API](API_CONTRACTS.md)
+for request and response behavior and the [telemetry design](AUTHENTICATION_TELEMETRY_ARCHITECTURE.md)
+for proposed evolution.
 
 ## Event JSON
 
 One JSON object represents one authentication attempt. Field names and enum values
 are case-sensitive. Unknown fields are rejected in v1; optional fields must be
 omitted when unavailable, not set to null. No string coercion or whitespace trimming
-is performed. All strings must have no leading/trailing whitespace.
+is performed. The validated identifiers and IP address reject surrounding whitespace.
 
 | Field | Required | Constraints |
 | --- | --- | --- |
@@ -21,11 +20,12 @@ is performed. All strings must have no leading/trailing whitespace.
 | timestamp | yes | UTC-aware ISO 8601 string as defined below |
 | ip_address | no | IPv4 or IPv6 literal; no hostname, port, CIDR, or zone ID |
 | device_id | no | Opaque device identifier; 1–256 characters |
-| source | yes | Producer identifier, e.g. `sentinel-simulator`; 1–64 characters |
+| source | yes | Configured source label, e.g. `sentinel-simulator`; 1–64 characters |
+| failure_reason | no | String accepted by the runtime. Storage declares 256 characters while request validation does not enforce that limit. Omit for live adapters pending the Task 009B validation decision. |
 
-`user_id` is compared exactly, including case. Producers must agree on the same
-stable identity namespace; unrelated accounts must never share a `user_id`.
-Identifiers are opaque and are not required to be UUIDs.
+`user_id` is compared exactly, including case. The current detector groups all
+sources by bare `user_id`. Task 009B must scope histories before unrelated
+applications submit real data. Identifiers are opaque and may use UUIDs.
 
 Timestamps use `YYYY-MM-DDTHH:MM:SS[.ffffff]Z` or the equivalent `+00:00`
 suffix, with 1–6 fractional digits when present. A real calendar date is required.

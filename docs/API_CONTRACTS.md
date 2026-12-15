@@ -86,9 +86,9 @@ For example, a timestamp without a timezone returns **422**:
 {"error":{"code":"VALIDATION_ERROR","message":"Event validation failed","details":[{"field":"timestamp","code":"invalid_utc_timestamp"}]}}
 ```
 
-Validation detail codes: `required`, `unknown_field`, `invalid_type`,
-`invalid_value`, `unsupported_version`, `invalid_utc_timestamp`, and
-`invalid_ip_address`. Error detail ordering is unspecified. A non-object body uses
+Canonical validation detail codes include `required`, `unknown_field`, `invalid_type`,
+`invalid_value`, `invalid_utc_timestamp`, and `invalid_ip_address`. An unsupported
+version currently produces `invalid_value` on `schema_version`. Error detail ordering is unspecified. A non-object body uses
 `field: "$"` and `code: "invalid_type"`. Validation takes precedence over
 duplicate/conflict lookup. Clients must branch on status/codes, not message text.
 
