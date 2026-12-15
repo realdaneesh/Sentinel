@@ -70,7 +70,7 @@ def require_current_schema(engine_instance=None) -> None:
             raise RuntimeError("Database does not exist; run reviewed Alembic migrations")
     with target_engine.connect() as connection:
         revision = MigrationContext.configure(connection).get_current_revision()
-        if revision != "0003":
+        if revision != "0004":
             raise RuntimeError("Database schema is not current; run reviewed Alembic migrations")
         inspector = inspect(connection)
         if not set(Base.metadata.tables).issubset(set(inspector.get_table_names())):
@@ -81,7 +81,7 @@ def require_current_schema(engine_instance=None) -> None:
                 raise RuntimeError("Database schema does not match the recorded revision")
         for name, required, expected_columns in (
             ("incidents", "uq_current_incident_fingerprint",
-             ["user_id", "incident_type", "evidence_fingerprint"]),
+             ["account_id", "incident_type", "evidence_fingerprint"]),
             ("alerts", "uq_current_alert_type_per_incident", ["incident_id", "alert_type"]),
         ):
             indexes = {index["name"]: index for index in inspector.get_indexes(name)}

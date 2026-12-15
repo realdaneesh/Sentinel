@@ -44,13 +44,25 @@ class EventIngestPayload(BaseModel):
     source: str
     ip_address: str | None = None
     device_id: str | None = None
-    failure_reason: str | None = None
+    failure_reason: str | None = Field(default=None, max_length=256)
 
     @field_validator("ip_address", "device_id", "failure_reason", mode="before")
     @classmethod
     def reject_explicit_null(cls, value: Any) -> Any:
         if value is None:
             raise ValueError("optional fields must be omitted rather than null")
+        return value
+
+    @field_validator("event_id", "user_id", "source", "device_id", "failure_reason")
+    @classmethod
+    def validate_storage_text(cls, value: str | None) -> str | None:
+        if value is not None:
+            if "\x00" in value:
+                raise ValueError("NUL is unsupported in persisted telemetry")
+            try:
+                value.encode("utf-8")
+            except UnicodeError:
+                raise ValueError("Invalid Unicode text") from None
         return value
 
     @field_validator("event_id")
@@ -144,6 +156,8 @@ class EventIngestResponse(BaseModel):
 class LoginEventResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
+    account_id: str | None = None
+    namespace_id: str | None = None
     event_id: str
     user_id: str
     timestamp: datetime

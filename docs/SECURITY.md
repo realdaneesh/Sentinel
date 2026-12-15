@@ -33,10 +33,12 @@ concurrent bootstrap and simultaneous demotions. PostgreSQL bootstrap race and f
 
 ## Event producers
 
-Producer keys are separate from user JWTs. Provision a key for one exact v1 `source`:
+Producer keys are separate from user JWTs. Register the namespace and exact v1 source alias before provisioning.
 
 ```powershell
-.\.venv\Scripts\python.exe -m backend.manage provision-producer --name windows-agent-1 --source windows-agent-1
+.\.venv\Scripts\python.exe -m backend.manage create-namespace --slug example-app --name "Example app"
+.\.venv\Scripts\python.exe -m backend.manage add-source-alias --namespace example-app --source app-web
+.\.venv\Scripts\python.exe -m backend.manage provision-producer --namespace example-app --name app-web-1 --source app-web
 ```
 
 The command prints a producer ID and a random key once. Store the key in a secure secret
@@ -44,7 +46,7 @@ store and deliver it to the authorized agent or website backend. The database re
 its SHA-256 digest; requests compare digests in constant time. Send
 `X-Sentinel-Producer-Key: <key>` on `POST /events`, `POST /api/v1/events`, and
 `POST /api/v1/events/login`. The JSON `source` must exactly match the source assigned to
-the key. Missing, invalid, or revoked keys get 401; a source mismatch gets 403. The event
+the key. Missing, invalid or revoked keys and keys in a disabled namespace get 401. A source mismatch gets 403. The event
 payload and its replay/conflict semantics remain the same after authentication.
 
 Rotate or revoke by producer ID:
@@ -88,14 +90,14 @@ database-level immutable audit policy is not implemented. Production readiness r
 
 ## Real-world telemetry gates (Task 009A)
 
-These gates apply to the pilot and later deployments. Synthetic development fixtures can continue on an isolated installation. An isolated demo with controlled test accounts can validate the live integration after 009B–009E. An organizational pilot needs the deployment controls before collecting live employee records. See the [telemetry architecture](AUTHENTICATION_TELEMETRY_ARCHITECTURE.md) and [roadmap](DEVELOPMENT_ROADMAP.md).
+This table records the Task 009A findings. Task 009B implemented scoped detection, producer bindings, bounded ingestion, authenticated quotas and both validation corrections. The other gates still apply to the pilot. Synthetic development fixtures can continue on an isolated installation. An isolated demo with controlled test accounts can validate the live integration after 009B–009E. An organizational pilot needs the deployment controls before collecting live employee records. See the [telemetry architecture](AUTHENTICATION_TELEMETRY_ARCHITECTURE.md) and [roadmap](DEVELOPMENT_ROADMAP.md).
 
 | Classification | Finding | Mitigation and acceptance criteria |
 | --- | --- | --- |
 | Blocking real-world integration | Cross-source collisions contaminate events used for rules, incident evidence, analyst locking and watermarks. | 009B scopes the entire identity pipeline. Independent sources with equal external IDs stay isolated across ingestion, late replay, analyst writes and API filters. |
 | Blocking real-world integration | Credential bindings cover an exact source label, while aliases can be provisioned more than once and events have no persisted verified producer or namespace. | 009B resolves trusted scope from the verified key, makes alias ownership unambiguous and rejects spoofed sources before write. Test same-label provisioning, key rotation/revocation, historical provenance and cross-scope replay without evidence disclosure. |
 | Blocking real-world integration | Ingestion buffers full bodies with no explicit cap. | 009B applies a configurable byte limit at the ingress and while reading the application stream on all POST routes. Oversized requests, including missing length or streamed bodies, receive 413 with no persistence. Bound decoding and reject unsupported encodings. |
-| Blocking real-world integration | Unthrottled requests can consume database and synchronous reconciliation resources. | 009B adds pre-auth connection/rate controls and authenticated per-producer quotas with 429 and `Retry-After`. Test concurrent producers and quota isolation. Establish a conservative pilot concurrency budget and measure long histories before sustained load. [OWASP guidance](https://api-security.owasp.org/editions/2023/en/0xa4-unrestricted-resource-consumption/) |
+| Blocking real-world integration | Unthrottled requests can consume database and synchronous reconciliation resources. | 009B implements authenticated per-producer quotas with 429 and `Retry-After`. Configure pre-auth connection, rate and timeout controls at the ingress. Test concurrent producers and quota isolation. Establish a conservative pilot concurrency budget and measure long histories before sustained load. [OWASP guidance](https://api-security.owasp.org/editions/2023/en/0xa4-unrestricted-resource-consumption/) |
 | Blocking real-world integration | Malformed or inconsistent telemetry can give wrong results or trigger storage errors. The convenience route maps unknown status text to failure and v1 accepts oversized failure reasons at the parser. | Choose canonical ingestion for new producers. In 009B define supported status aliases and explicit validation, align sizes, document any tightened malformed-input behavior and test format, body shape, content type, timestamp skew policies and SQLite/PostgreSQL parity. Return controlled errors without echoing request values. Keep verified v1 timestamp and replay compatibility. |
 | Blocking real-world integration | Forwarded IP headers can falsify website observations if clients can set them. | 009D trusts only configured proxies and a parsed canonical address from that chain. Test forged headers, direct access, multi-hop and absent or invalid addresses. |
 | Required before deployment | Public viewer registration plus installation-wide reads exposes authentication data if reachable. Broad CORS and caller-supplied alert attribution need review. | Disable or gate public operator registration for live data, restrict origins and network ingress, and verify operator provisioning and object/read access. Use the authenticated audit actor as authoritative. In a shared deployment prove tenant-boundary enforcement on lists, detail, historical evidence and actions. Separate installations can serve independent organizations until those controls exist. |
@@ -106,3 +108,10 @@ These gates apply to the pilot and later deployments. Synthetic development fixt
 | Future enhancement | Slow recovery and limited audit assurance at scale. | Track detection lag, queue saturation and capacity. Consider ordered background evaluation and tamper-resistant audit export after operational needs are measured. Verify recovery and access controls before using either in production. |
 
 Review namespace/provenance mapping, operational quota and retention values, allowed collection and proxy topology, and the portal/admin deployment boundary with the owner before a pilot. Record any authorized Windows audit policy or optional IP-geography processing separately. No Task 009A document grants permission to collect organizational records.
+
+## Task 009B namespace policy
+
+Use the [namespace migration guide](IDENTITY_NAMESPACE_MIGRATION.md) before
+upgrading an installation with historical data. Namespace filters narrow
+operator results. Viewer access still spans the installation. Restrict public
+registration and API exposure before collecting live records.

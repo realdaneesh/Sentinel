@@ -136,7 +136,7 @@ The relational schema is implemented with SQLAlchemy 2.0 ORM:
    digest, active flag, and creation/revocation timestamps. Existing installations
    need a table migration; see [SECURITY.md](SECURITY.md).
 
-8. **`identity_processing_states`** (Task 008D): exact `user_id` primary key,
+8. **`identity_processing_states`** (Task 009B): internal `account_id` primary key,
    monotonic `evaluated_through` timestamp, and lock version for serialized
    reconciliation and analyst writes.
 
@@ -252,3 +252,19 @@ Historical benchmark using 30 sequential event ingestion requests with in-memory
 See FINAL_BACKEND_REVIEW.md for current verification and limitations and BACKEND_API_REFERENCE.md for actual routes and schemas. Detection is deterministic rules and heuristic scoring. No trained ML model, website connector or Windows monitoring agent is implemented. PostgreSQL 16.16 was verified in a disposable cluster in Task 008E-PG.
 
 The [authentication telemetry architecture](AUTHENTICATION_TELEMETRY_ARCHITECTURE.md) records current cross-source identity findings and proposed live integrations. The [roadmap](DEVELOPMENT_ROADMAP.md) and [security gates](SECURITY.md#real-world-telemetry-gates-task-009a) describe when to connect an authentication source.
+
+## Task 009B identity and admission
+
+Revision `0004` adds an operator-managed namespace registry, unique source aliases and
+one monitored account per exact external ID within each namespace. Events and incidents
+reference that account. Events retain verified producer attribution when available and
+use an account/time index for detection history. Reconciliation, locks and watermarks
+use the internal account ID. The detector receives only one account’s history while
+existing offline rule and fingerprint semantics stay compatible. Alerts inherit the
+account context from their incident. Archived mixed evidence has no single namespace.
+Operator permissions still span the installation.
+
+Body limits guard canonical and convenience ingestion. Database-backed quotas share one
+counter per producer across aliases and workers. See the
+[namespace migration guide](IDENTITY_NAMESPACE_MIGRATION.md) and the
+[frontend handover](009B_FRONTEND_HANDOVER.md).

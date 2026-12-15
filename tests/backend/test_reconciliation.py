@@ -12,12 +12,14 @@ from backend.database import Base, get_db
 from backend.main import app
 from backend import manage
 from backend.models.alert import Alert
+from backend.models.identity import MonitoredAccount
 from backend.models.event import LoginEvent
 from backend.models.incident import Incident
 from backend.schemas.event import EventIngestPayload
 from backend.services.auth_service import create_user
 from backend.services.detection_adapter import _reconcile_incidents, reconcile_identity
 from backend.services.event_service import ingest_event
+from backend.services.identity_service import add_alias, create_namespace, get_or_create_account, internal_namespace
 from backend.services.producer_service import provision_producer
 from services.detection.incident_correlation import correlate_incidents
 
@@ -39,7 +41,9 @@ def backend_client():
 
     app.dependency_overrides[get_db] = override_get_db
     with SessionLocal() as db:
-        _, key = provision_producer(db, name="task008c-producer", source="task008c-producer")
+        namespace = create_namespace(db, slug="task008c-producer", name="Test authentication application")
+        add_alias(db, namespace, "task008c-producer")
+        _, key = provision_producer(db, name="task008c-producer", source="task008c-producer", namespace="task008c-producer")
         create_user(db, username="task008c-analyst", password="SyntheticPassword123!", role="analyst")
     with TestClient(app) as client:
         yield client, SessionLocal, {"X-Sentinel-Producer-Key": key}
@@ -114,7 +118,8 @@ def test_full_api_critical_episode_evolves_without_duplicate(backend_client):
     assert client.post("/api/v1/events", json=equivalent, headers=headers).status_code == 200
     assert client.post("/api/v1/events", json=event("unauthorized-late", "LOGIN_FAILURE", 5)).status_code == 401
     with SessionLocal() as db:
-        reconcile_identity(db, IDENTITY, evaluation_time=BASE + timedelta(minutes=7))
+        reconcile_identity(db, db.execute(select(MonitoredAccount.id).where(
+            MonitoredAccount.external_user_id == IDENTITY)).scalar_one(), evaluation_time=BASE + timedelta(minutes=7))
         current = _incidents(db)
         assert len(current) == 1 and current[0].updated_at == updated_at
         assert len(current[0].evidence_history) == 1
@@ -217,7 +222,8 @@ def test_future_event_is_pending_until_explicit_reevaluation(backend_client):
         assert db.get(LoginEvent, "future-success").detection_status == "pending"
         assert _incidents(db) == []
         assert db.scalar(select(Alert)) is None
-        reconcile_identity(db, IDENTITY, evaluation_time=BASE + timedelta(minutes=6))
+        reconcile_identity(db, db.execute(select(MonitoredAccount.id).where(
+            MonitoredAccount.external_user_id == IDENTITY)).scalar_one(), evaluation_time=BASE + timedelta(minutes=6))
         assert db.get(LoginEvent, "future-success").detection_result["risk_score"] == 75
         assert len(_incidents(db)) == 1
         assert db.scalar(select(Alert)) is not None
@@ -316,14 +322,15 @@ def test_merge_preserves_historical_investigation(backend_client):
 def test_split_matching_keeps_strongest_overlap_and_lineage(backend_client):
     _, SessionLocal, _ = backend_client
     with SessionLocal() as db:
+        account = db.get(MonitoredAccount, get_or_create_account(db, internal_namespace(db), IDENTITY))
         events = []
         for index in range(7):
-            row = LoginEvent(event_id=f"split-{index}", user_id=IDENTITY,
+            row = LoginEvent(account_id=account.id, event_id=f"split-{index}", user_id=IDENTITY,
                              event_type="LOGIN_FAILURE", timestamp=BASE + timedelta(minutes=index),
                              source="task008c-producer", payload_hash=f"hash-{index}")
             db.add(row)
             events.append(row)
-        old = Incident(incident_id="inc-stable-split", user_id=IDENTITY,
+        old = Incident(account_id=account.id, incident_id="inc-stable-split", user_id=IDENTITY,
                        incident_type="failed_login_burst_followed_by_unfamiliar_login",
                        title="Prior episode", description="Analyst note", status="investigating",
                        risk_score=75, severity="CRITICAL", start_time=BASE,
@@ -339,7 +346,7 @@ def test_split_matching_keeps_strongest_overlap_and_lineage(backend_client):
                     "end_time": (BASE + timedelta(minutes=6)).isoformat().replace("+00:00", "Z"),
                     "risk_score": 75, "severity": "CRITICAL", "signals": ["failed_login_burst"],
                     "explanations": [fingerprint], "scorer_version": "1.0.0"}
-        _reconcile_incidents(db, IDENTITY, [result("new-a", [f"split-{i}" for i in range(4)]),
+        _reconcile_incidents(db, account, [result("new-a", [f"split-{i}" for i in range(4)]),
                                             result("new-b", [f"split-{i}" for i in range(4, 7)])], events)
         db.commit()
         incidents = _incidents(db)
@@ -354,14 +361,15 @@ def test_split_matching_keeps_strongest_overlap_and_lineage(backend_client):
 def test_equal_overlap_tie_and_overlapping_ranges_do_not_reuse_old_episode(backend_client):
     _, SessionLocal, _ = backend_client
     with SessionLocal() as db:
+        account = db.get(MonitoredAccount, get_or_create_account(db, internal_namespace(db), IDENTITY))
         events = []
         for index in range(6):
-            row = LoginEvent(event_id=f"tie-{index}", user_id=IDENTITY,
+            row = LoginEvent(account_id=account.id, event_id=f"tie-{index}", user_id=IDENTITY,
                              event_type="LOGIN_FAILURE", timestamp=BASE + timedelta(minutes=index),
                              source="task008c-producer", payload_hash=f"tie-hash-{index}")
             db.add(row)
             events.append(row)
-        old = Incident(incident_id="inc-tie-stable", user_id=IDENTITY,
+        old = Incident(account_id=account.id, incident_id="inc-tie-stable", user_id=IDENTITY,
                        incident_type="failed_login_burst_followed_by_unfamiliar_login",
                        title="Prior episode", description="Analyst description", status="investigating",
                        risk_score=75, severity="CRITICAL", start_time=BASE,
@@ -381,7 +389,7 @@ def test_equal_overlap_tie_and_overlapping_ranges_do_not_reuse_old_episode(backe
 
         # Both children overlap the old evidence equally. The fingerprint breaks
         # the tie, independent of result order; identical time ranges do not match.
-        _reconcile_incidents(db, IDENTITY, [result("z-child", ["tie-2", "tie-3"]),
+        _reconcile_incidents(db, account, [result("z-child", ["tie-2", "tie-3"]),
                                             result("a-child", ["tie-0", "tie-1"]),
                                             result("unrelated", ["tie-4", "tie-5"])], events)
         db.commit()
@@ -395,15 +403,15 @@ def test_equal_overlap_tie_and_overlapping_ranges_do_not_reuse_old_episode(backe
         assert next(item for item in children if item.evidence_fingerprint == "z-child").split_from_id == survivor.incident_id
         assert next(item for item in children if item.evidence_fingerprint == "unrelated").split_from_id is None
         before = {item.incident_id: (item.updated_at, list(item.evidence_history)) for item in incidents}
-        _reconcile_incidents(db, IDENTITY, [result("z-child", ["tie-2", "tie-3"]),
+        _reconcile_incidents(db, account, [result("z-child", ["tie-2", "tie-3"]),
                                             result("a-child", ["tie-0", "tie-1"]),
                                             result("unrelated", ["tie-4", "tie-5"])], events)
         db.commit()
         assert {item.incident_id: (item.updated_at, list(item.evidence_history)) for item in _incidents(db)} == before
-        _reconcile_incidents(db, IDENTITY, [], events)
+        _reconcile_incidents(db, account, [], events)
         db.commit()
         assert all(not item.is_current for item in _incidents(db))
-        _reconcile_incidents(db, IDENTITY, [result("a-child", ["tie-0", "tie-1"])], events)
+        _reconcile_incidents(db, account, [result("a-child", ["tie-0", "tie-1"])], events)
         db.commit()
         current = [item for item in _incidents(db) if item.is_current]
         assert len(current) == 1 and current[0].incident_id != survivor.incident_id
@@ -419,7 +427,8 @@ def test_reevaluate_due_orders_identities_and_leaves_future_events_pending(backe
         for identity, event_id, minute in (("z-synthetic", "z-due", 0),
                                            ("a-synthetic", "a-due", 0),
                                            ("a-synthetic", "a-future", 10)):
-            db.add(LoginEvent(event_id=event_id, user_id=identity,
+            account_id = get_or_create_account(db, internal_namespace(db), identity)
+            db.add(LoginEvent(account_id=account_id, event_id=event_id, user_id=identity,
                               event_type="LOGIN_SUCCESS", timestamp=BASE + timedelta(minutes=minute),
                               source="task008c-producer", payload_hash=f"hash-{event_id}",
                               detection_status="pending"))
@@ -430,7 +439,7 @@ def test_reevaluate_due_orders_identities_and_leaves_future_events_pending(backe
     actual_reconcile = manage.reconcile_identity
 
     def recording_reconcile(db, identity, *, evaluation_time):
-        visited.append(identity)
+        visited.append(db.get(MonitoredAccount, identity).external_user_id)
         return actual_reconcile(db, identity, evaluation_time=evaluation_time)
 
     monkeypatch.setattr(manage, "reconcile_identity", recording_reconcile)
@@ -442,16 +451,16 @@ def test_reevaluate_due_orders_identities_and_leaves_future_events_pending(backe
         assert db.get(LoginEvent, "a-future").detection_status == "pending"
         assert db.get(LoginEvent, "a-future").detection_result is None
     assert manage.main(["reevaluate-due", "--at", (BASE + timedelta(minutes=10)).isoformat(),
-                        "--identity", "a-synthetic"]) == 0
+                        "--namespace", "internal-synthetic", "--identity", "a-synthetic"]) == 0
     assert visited[-1] == "a-synthetic"
     with SessionLocal() as db:
         assert db.get(LoginEvent, "a-future").detection_status == "evaluated"
     with pytest.raises(SystemExit):
         manage.main(["reevaluate-due", "--at", (BASE + timedelta(minutes=5)).isoformat(),
-                     "--identity", "a-synthetic"])
+                     "--namespace", "internal-synthetic", "--identity", "a-synthetic"])
     monkeypatch.setattr(manage, "_utc_now", lambda: BASE + timedelta(minutes=12))
     with pytest.raises(SystemExit):
         manage.main(["reevaluate-due", "--at", (BASE + timedelta(minutes=20)).isoformat(),
-                     "--identity", "a-synthetic"])
+                     "--namespace", "internal-synthetic", "--identity", "a-synthetic"])
     with SessionLocal() as db:
         assert db.get(LoginEvent, "a-future").detection_status == "evaluated"

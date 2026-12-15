@@ -21,11 +21,9 @@ is performed. The validated identifiers and IP address reject surrounding whites
 | ip_address | no | IPv4 or IPv6 literal; no hostname, port, CIDR, or zone ID |
 | device_id | no | Opaque device identifier; 1–256 characters |
 | source | yes | Configured source label, e.g. `sentinel-simulator`; 1–64 characters |
-| failure_reason | no | String accepted by the runtime. Storage declares 256 characters while request validation does not enforce that limit. Omit for live adapters pending the Task 009B validation decision. |
+| failure_reason | no | Optional string, maximum 256 characters. Omit when unavailable. Exclude authentication secrets. |
 
-`user_id` is compared exactly, including case. The current detector groups all
-sources by bare `user_id`. Task 009B must scope histories before unrelated
-applications submit real data. Identifiers are opaque and may use UUIDs.
+`user_id` is compared exactly, including case, within the namespace resolved from the verified producer. The v1 request carries no internal account ID or trusted namespace field. Identifiers are opaque and may use UUIDs.
 
 Timestamps use `YYYY-MM-DDTHH:MM:SS[.ffffff]Z` or the equivalent `+00:00`
 suffix, with 1–6 fractional digits when present. A real calendar date is required.
@@ -37,7 +35,7 @@ Historical timestamps are also valid; ingestion time is not event time.
 
 ## Identity, duplicates, and versioning
 
-Uniqueness is global across sources. The producer must retain the same `event_id`
+Event ID uniqueness is global across namespaces. Only an authorized same-namespace identical replay receives the stored result. The producer must retain the same `event_id`
 when retrying. The ingestion layer must atomically enforce uniqueness before
 events reach detection; the detector itself does not deduplicate.
 

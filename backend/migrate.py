@@ -1,11 +1,12 @@
 """Validated adoption of the original backend schema into Alembic history."""
 
 import argparse
+import json
 from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine, inspect
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.engine import make_url
 
 
@@ -72,17 +73,63 @@ def validate_original_schema(url: str) -> None:
         engine.dispose()
 
 
+def _unique_object(pairs):
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError("Duplicate legacy provenance key")
+        obj[key] = value
+    return obj
+
+
+def _legacy_approval_required(connection) -> bool:
+    tables = set(inspect(connection).get_table_names())
+    if "alembic_version" in tables and connection.execute(
+        text("SELECT version_num FROM alembic_version WHERE version_num = '0004'")
+    ).first():
+        return False
+    guarded_tables = ("users", "login_events", "incidents", "alerts", "event_producers",
+                      "audit_logs", "identity_processing_states")
+    return any(connection.execute(text(f"SELECT 1 FROM {name} LIMIT 1")).first()
+               for name in guarded_tables if name in tables)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Sentinel database migrations")
     parser.add_argument("operation", choices=["upgrade", "adopt-original"])
     parser.add_argument("--database-url", required=True,
                         help="Explicit URL of an isolated or backed-up database")
+    parser.add_argument("--approve-legacy", action="store_true",
+                        help="Confirm the reviewed backup and provenance or quarantine plan")
+    parser.add_argument("--legacy-provenance", type=Path, help="Approved JSON source-to-namespace mapping")
     args = parser.parse_args(argv)
-    config = config_for(args.database_url)
+    if args.legacy_provenance and not args.approve_legacy:
+        parser.error("--legacy-provenance requires --approve-legacy")
     if args.operation == "adopt-original":
         validate_original_schema(args.database_url)
-        command.stamp(config, "0001")
-    command.upgrade(config, "head")
+    config = config_for(args.database_url)
+    config.attributes["approve_legacy"] = args.approve_legacy
+    if args.legacy_provenance:
+        try:
+            config.attributes["legacy_provenance"] = json.loads(
+                args.legacy_provenance.read_text(encoding="utf-8"), object_pairs_hook=_unique_object,
+            )
+        except (OSError, ValueError):
+            parser.error("Cannot read the approved legacy provenance JSON")
+    engine = create_engine(args.database_url)
+    try:
+        with engine.begin() as connection:
+            if engine.dialect.name == "sqlite":
+                # SQLite's default driver mode does not begin a transaction for DDL.
+                connection.exec_driver_sql("BEGIN IMMEDIATE")
+            if not args.approve_legacy and _legacy_approval_required(connection):
+                parser.error("Existing data requires --approve-legacy after reviewing backup and provenance")
+            config.attributes["connection"] = connection
+            if args.operation == "adopt-original":
+                command.stamp(config, "0001")
+            command.upgrade(config, "head")
+    finally:
+        engine.dispose()
     print("Sentinel database schema is at the latest revision")
     return 0
 

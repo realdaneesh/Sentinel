@@ -67,7 +67,7 @@ def test_fresh_migration_tracks_revision_and_matches_models(tmp_path):
     engine = create_engine(url)
     require_current_schema(engine)
     with engine.connect() as connection:
-        assert MigrationContext.configure(connection).get_current_revision() == "0003"
+        assert MigrationContext.configure(connection).get_current_revision() == "0004"
     inspector = inspect(engine)
     assert set(Base.metadata.tables).issubset(set(inspector.get_table_names()))
     for name, table in Base.metadata.tables.items():
@@ -92,7 +92,7 @@ def test_upgrade_from_0002_keeps_only_latest_duplicate_alert_current(tmp_path):
             "('older','migration-incident','THREAT','HIGH','older',0,1,:t,:t), "
             "('newer','migration-incident','THREAT','CRITICAL','newer',0,1,:newer,:newer)"),
             {"t": stamp, "newer": "2026-11-14 12:01:00"})
-    command.upgrade(config_for(url), "head")
+    command.upgrade(config_for(url), "0003")
     with engine.connect() as connection:
         current = set(connection.execute(text(
             "SELECT alert_id FROM alerts WHERE is_current = true")).scalars())
@@ -133,22 +133,33 @@ def test_validated_original_migration_preserves_investigation_data(tmp_path):
                                 "VALUES ('legacy-analyst','UPDATE_INCIDENT_STATUS','incident','inc-legacy',:t)"), {"t": stamp})
         connection.execute(text("DROP TABLE alembic_version"))
     validate_original_schema(url)
-    assert migrate_main(["adopt-original", "--database-url", url]) == 0
+    with pytest.raises(SystemExit):
+        migrate_main(["adopt-original", "--database-url", url])
+    assert "alembic_version" not in inspect(engine).get_table_names()
+    invalid_plan = tmp_path / "wrong-provenance.json"
+    invalid_plan.write_text('{"wrong-source": {"namespace": "wrong", "producer_ids": []}}', encoding="utf-8")
+    with pytest.raises(ValueError, match="exact existing source"):
+        migrate_main(["adopt-original", "--database-url", url, "--approve-legacy",
+                      "--legacy-provenance", str(invalid_plan)])
+    assert "alembic_version" not in inspect(engine).get_table_names()
+    assert "event_producers" not in inspect(engine).get_table_names()
+    assert migrate_main(["adopt-original", "--database-url", url, "--approve-legacy"]) == 0
     with sessionmaker(bind=engine)() as db:
         assert db.get(User, "usr-legacy").role == "analyst"
         assert db.get(LoginEvent, "evt-legacy").detection_status == "evaluated"
         incident = db.get(Incident, "inc-legacy")
         assert incident.status == "investigating" and incident.description == "Analyst note"
-        assert incident.evidence_fingerprint == "inc-legacy" and incident.is_current
+        assert incident.evidence_fingerprint == "inc-legacy" and not incident.is_current
         assert incident.evidence_history == []
         assert {event.event_id for event in incident.events} == {"evt-legacy"}
         alert = db.get(Alert, "alt-legacy")
         assert alert.is_acknowledged and alert.acknowledged_by == "legacy-analyst" and not alert.is_current
-        assert db.get(Alert, "alt-legacy-2").is_current
+        assert not db.get(Alert, "alt-legacy-2").is_current
         assert db.scalar(select(AuditLog).where(AuditLog.resource_id == "inc-legacy"))
-        assert db.get(IdentityProcessingState, "legacy-id").evaluated_through is not None
+        assert db.get(IdentityProcessingState, incident.account_id) is None
+        assert incident.account.namespace.kind == "legacy"
     with engine.connect() as connection:
-        assert MigrationContext.configure(connection).get_current_revision() == "0003"
+        assert MigrationContext.configure(connection).get_current_revision() == "0004"
     engine.dispose()
 
 
@@ -183,7 +194,7 @@ def test_stamped_but_incomplete_schema_is_rejected(tmp_path):
     engine = create_engine(url)
     with engine.begin() as connection:
         connection.execute(text("CREATE TABLE alembic_version (version_num VARCHAR(32) PRIMARY KEY)"))
-        connection.execute(text("INSERT INTO alembic_version (version_num) VALUES ('0003')"))
+        connection.execute(text("INSERT INTO alembic_version (version_num) VALUES ('0004')"))
     with pytest.raises(RuntimeError, match="does not match"):
         require_current_schema(engine)
     engine.dispose()
@@ -251,7 +262,7 @@ def test_detection_failure_keeps_accepted_event_and_retry_recovers(tmp_path, mon
         assert db.scalars(select(Alert)).all() == []
     monkeypatch.setattr(adapter, "correlate_incidents", original)
     with SessionLocal() as db:
-        reconcile_identity(db, "synthetic-user", evaluation_time=BASE)
+        reconcile_identity(db, db.get(LoginEvent, "same-id").account_id, evaluation_time=BASE)
         assert db.get(LoginEvent, "same-id").detection_status == "evaluated"
     engine.dispose()
 
@@ -394,7 +405,7 @@ def test_processing_failures_roll_back_incident_alert_and_status(tmp_path, failu
         )
         assert db.scalars(select(Incident)).all() == []
         assert db.scalars(select(Alert)).all() == []
-        reconcile_identity(db, "synthetic-user", evaluation_time=BASE + timedelta(minutes=10))
+        reconcile_identity(db, db.get(LoginEvent, "baseline").account_id, evaluation_time=BASE + timedelta(minutes=10))
         assert db.get(LoginEvent, "failing-success").detection_status == "evaluated"
         assert len(db.scalars(select(Incident)).all()) == 1
         assert len(db.scalars(select(Alert)).all()) == 1
@@ -426,11 +437,11 @@ def test_backdated_late_event_uses_monotonic_watermark_and_keeps_incident_id(tmp
         assert db.get(Incident, stable_id).is_current
         assert db.scalar(select(Incident.incident_id)) == stable_id
         assert "late-failure" in {row.event_id for row in db.get(Incident, stable_id).events}
-        reconcile_identity(db, "synthetic-user", evaluation_time=BASE + timedelta(minutes=5))
+        reconcile_identity(db, db.get(LoginEvent, "baseline").account_id, evaluation_time=BASE + timedelta(minutes=5))
         assert db.get(LoginEvent, "future").detection_status == "pending"
-        state = db.get(IdentityProcessingState, "synthetic-user")
+        state = db.get(IdentityProcessingState, db.get(LoginEvent, "baseline").account_id)
         assert state.evaluated_through.replace(tzinfo=timezone.utc) == BASE + timedelta(minutes=10)
-        reconcile_identity(db, "synthetic-user", evaluation_time=BASE + timedelta(minutes=20))
+        reconcile_identity(db, db.get(LoginEvent, "baseline").account_id, evaluation_time=BASE + timedelta(minutes=20))
         assert db.get(LoginEvent, "future").detection_status == "evaluated"
         assert db.get(Incident, stable_id).is_current
     engine.dispose()
@@ -476,7 +487,7 @@ def test_evidence_link_failure_rolls_back_without_duplicate_alert(tmp_path):
         assert {row.event_id for row in incident.events} == original_ids
         assert len(db.scalars(select(Incident)).all()) == 1
         assert len(db.scalars(select(Alert)).all()) == 1
-        reconcile_identity(db, "synthetic-user", evaluation_time=BASE + timedelta(minutes=10))
+        reconcile_identity(db, db.get(LoginEvent, "baseline").account_id, evaluation_time=BASE + timedelta(minutes=10))
         assert "second-success" in {row.event_id for row in db.get(Incident, stable_id).events}
         assert len(db.scalars(select(Alert)).all()) == 1
     engine.dispose()

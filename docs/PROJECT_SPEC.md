@@ -13,13 +13,14 @@ Sentinel is an authentication-focused identity threat detection and monitoring p
 
 ## Current capabilities
 
-| Status | Capability verified at the start of Task 009A |
+| Status | Capability verified through Task 009B |
 | --- | --- |
 | Implemented | Canonical v1 authentication events, authenticated HTTP ingestion, durable event storage, event-ID replay and conflict detection, and synthetic scenarios via CLI and restricted API. |
 | Implemented | Failed-login bursts, unfamiliar device ID and IP on successful authentication, deterministic risk scoring with reasons, and burst-plus-novelty incident correlation. |
 | Implemented | FastAPI, SQLAlchemy, Alembic through `0003`, Sentinel operator JWT/RBAC, producer key provisioning/rotation/revocation, and event, incident and alert APIs. |
 | Implemented | Separate transactions for event acceptance and detection reconciliation, historical incident handling, alert acknowledgement, supported analyst audit writes, and local reevaluation for due and failed events. SQLite has regression coverage. The backend review records earlier disposable PostgreSQL verification. |
-| Partial | Producers are bound to configured sources, while detection and incident state use bare `user_id`. Recovery requires an operator or further ingestion, and analyst roles have installation-wide read access. Alerts are persisted for API consumers. |
+| Implemented | Producer bindings, detection and incident state are scoped to monitored accounts. Requests are bounded and authenticated producers share their quota across ingestion routes. |
+| Partial | Operators can trigger detection recovery, and later ingestion can reevaluate an affected account. Analyst roles have installation-wide read access. Alerts are persisted for API consumers. |
 | Planned | Live website and Windows acquisition, browser recognition, network and approximate location analysis, behavioural profiles, statistical and ML anomalies, hybrid scoring, structured analyst feedback, evaluation, and controlled retraining. |
 
 Cross-check the [implemented API reference](BACKEND_API_REFERENCE.md), [backend review](FINAL_BACKEND_REVIEW.md), and [telemetry assessment](AUTHENTICATION_TELEMETRY_ARCHITECTURE.md).

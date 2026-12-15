@@ -25,6 +25,7 @@ from backend.models.producer import EventProducer
 from backend.models.user import User
 from backend.schemas.auth import UserRoleUpdate
 from backend.services.auth_service import create_user
+from backend.services.identity_service import add_alias, create_namespace
 from backend.services.producer_service import (
     provision_producer, revoke_producer, rotate_producer,
 )
@@ -46,7 +47,9 @@ def secured_client():
         admin = create_user(db, username="security_admin", password="SyntheticPassword123!", role="admin")
         analyst = create_user(db, username="security_analyst", password="SyntheticPassword123!", role="analyst")
         viewer = create_user(db, username="security_viewer", password="SyntheticPassword123!", role="viewer")
-        producer, key = provision_producer(db, name="synthetic-agent", source="synthetic-agent")
+        namespace = create_namespace(db, slug="synthetic-agent", name="Test authentication application")
+        add_alias(db, namespace, "synthetic-agent")
+        producer, key = provision_producer(db, name="synthetic-agent", source="synthetic-agent", namespace="synthetic-agent")
     with TestClient(app) as client:
         yield client, SessionLocal, {"admin": admin, "analyst": analyst, "viewer": viewer}, producer, key
     app.dependency_overrides.clear()

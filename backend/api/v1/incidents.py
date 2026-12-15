@@ -32,6 +32,7 @@ router = APIRouter(prefix="/incidents", tags=["Incidents"])
     dependencies=[Depends(require_role(["viewer", "analyst"]))],
 )
 def get_incidents(
+    namespace_id: str | None = Query(None, description="Filter by namespace ID"),
     user_id: str | None = Query(None, description="Filter incidents by associated user identity"),
     severity: str | None = Query(None, description="Filter by severity: LOW, MEDIUM, HIGH, CRITICAL"),
     status_filter: str | None = Query(None, alias="status", description="Filter by status: open, investigating, resolved, false_positive"),
@@ -47,6 +48,7 @@ def get_incidents(
     """Retrieve security incidents with comprehensive filtering and pagination."""
     total, items = list_incidents(
         db,
+        namespace_id=namespace_id,
         user_id=user_id,
         severity=severity,
         status=status_filter,
@@ -107,7 +109,8 @@ def patch_incident(
         existing = db.get(Incident, incident_id)
         if existing is None:
             raise HTTPException(status_code=404, detail=f"Incident not found: {incident_id}")
-        lock_identity(db, existing.user_id)
+        if existing.account_id is not None:
+            lock_identity(db, existing.account_id)
         db.expire_all()
         updated = update_incident(db, incident_id, status=payload.status,
                                   description=payload.description, commit=False)

@@ -8,25 +8,27 @@ from sqlalchemy.orm import Session
 from ..models.coordination import AdministratorGuard, IdentityProcessingState
 
 
-def _insert_if_absent(db: Session, model, values: dict, key: str) -> None:
+def insert_for_dialect(db: Session, model):
     dialect = db.get_bind().dialect.name
     if dialect == "sqlite":
-        stmt = sqlite_insert(model).values(**values).on_conflict_do_nothing(index_elements=[key])
-    elif dialect == "postgresql":
-        stmt = pg_insert(model).values(**values).on_conflict_do_nothing(index_elements=[key])
-    else:
-        raise RuntimeError(f"Unsupported database dialect for coordination: {dialect}")
-    db.execute(stmt)
+        return sqlite_insert(model)
+    if dialect == "postgresql":
+        return pg_insert(model)
+    raise RuntimeError(f"Unsupported database dialect for coordination: {dialect}")
 
 
-def lock_identity(db: Session, identity: str) -> IdentityProcessingState:
+def _insert_if_absent(db: Session, model, values: dict, key: str) -> None:
+    db.execute(insert_for_dialect(db, model).values(**values).on_conflict_do_nothing(index_elements=[key]))
+
+
+def lock_identity(db: Session, account_id: str) -> IdentityProcessingState:
     """Serialize all reconciliation and analyst writes for an exact identity."""
     _insert_if_absent(db, IdentityProcessingState,
-                      {"user_id": identity, "lock_version": 0}, "user_id")
+                      {"account_id": account_id, "lock_version": 0}, "account_id")
     db.execute(update(IdentityProcessingState)
-               .where(IdentityProcessingState.user_id == identity)
+               .where(IdentityProcessingState.account_id == account_id)
                .values(lock_version=IdentityProcessingState.lock_version + 1))
-    return db.get(IdentityProcessingState, identity, populate_existing=True)
+    return db.get(IdentityProcessingState, account_id, populate_existing=True)
 
 
 def lock_administrators(db: Session) -> None:

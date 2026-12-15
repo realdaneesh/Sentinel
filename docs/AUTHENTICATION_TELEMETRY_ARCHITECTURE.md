@@ -40,7 +40,7 @@ Use the target SID when valid and resolvable under the approved namespace. For a
 
 Derive a stable event ID from enrollment ID, channel, log generation and record ID using a deterministic digest. Persist generation state and detect log resets, rollover gaps and stale bookmarks so reused record IDs cannot collide with previously processed records. Save a Windows bookmark and buffered normalized event atomically in the local durable store before advancing the capture cursor. Read from the last committed bookmark after restart. Remove queued records only after durable acknowledgement from Sentinel. Identify and surface unrecoverable gaps, including log truncation, rather than silently treating the stream as complete. Use bounded, access-restricted persistent buffering, a per-agent revocable key, restricted egress, TLS with certificate validation and delivery metrics. See [Microsoft Event Log bookmarks](https://learn.microsoft.com/en-us/windows/win32/wes/bookmarking-events).
 
-## Current identity isolation findings
+## Task 009A identity findings before isolation
 
 | Surface | Current behaviour and impact |
 | --- | --- |
@@ -57,7 +57,7 @@ Use `(namespace_id, external_user_id)` as the unique account key. The namespace 
 
 A producer ID by itself would isolate each credential or agent and fragment history if producers are replaced or intentionally serve the same application. A submitted source string by itself lacks authoritative provenance and a display label can change. A composite key alone is valid but repeats external identifiers in operational tables. The proposed registry supports key rotation and explicit multi-producer sharing under one authority without changing account identity. Unrelated apps get separate namespaces even if naming conventions match. A namespace separates detection state. Deployment-level tenant authorization requires separate read controls.
 
-### Task 009B migration and compatibility
+### Task 009A proposal for migration and compatibility
 
 1. Add versioned Alembic tables for namespaces and accounts, binding constraints for authorized source aliases and producers, and account/namespace references on events and incidents. Add account/time/type indexes for history and detection, composite account uniqueness and safeguards for incident-event links. Keep existing event IDs and incident URLs.
 2. Inventory duplicate aliases and legacy data from a backup or disposable copy. Map an existing source to a live namespace only through an operator-approved provenance map. Preserve unknown or ambiguous rows under isolated, read-restricted legacy source namespaces. Backfill in a controlled writer cutover with counts and evidence checks. Preserve `user_id`, raw payload hashes and replay parity for mapped records.
@@ -82,7 +82,7 @@ The implemented `EventIngestPayload` accepts v1 only, with unknown fields forbid
 | External user ID | `user_id`, required string of 1–256 characters. Opaque account identifier, stable within its namespace. |
 | Result and timestamp | `event_type` is `LOGIN_SUCCESS` or `LOGIN_FAILURE`. `timestamp` is producer-observed UTC with `Z` or `+00:00`. Record server receipt time separately. |
 | IP and device | Optional IPv4/IPv6 and opaque `device_id` of 1–256 characters. Distinguish missing values, browser recognition and Windows host observations internally. |
-| Failure reason | Accepted by runtime as optional string, missing from the public event field table and unbounded by the schema despite a 256-character database column. Omit initially. Task 009B should align docs and validation, preserve valid existing inputs, and cover database parity. |
+| Failure reason | Optional string, limited in Task 009B to 256 characters to match storage. The demo may omit it. |
 | Browser and authentication details | Raw User-Agent and method have no v1 field. Future optional coarse browser/OS family and a bounded method enum are producer observations. |
 | Geography and network | Server-derived optional coarse location, network classification and provider/version/confidence, stored separately from immutable ingested data. Missing/invalid/private IP yields unavailable enrichment. Never infer precise user location. |
 | Windows metadata | Future optional provider event ID, logon type and enrolled host ID, allowlisted and validated. Local record IDs stay in collector state unless a reviewed investigation need warrants them. |
@@ -159,3 +159,11 @@ Define and test a strict v2 schema before release, using an opt-in versioned end
 Allocate an ID once after each authentic attempt and persist the canonical envelope before its first send. A timeout may occur after Sentinel commits. Retry with the same bytes or equivalent canonical data and never regenerate the ID merely because the acknowledgement got lost. Use a separate portal database outbox, persisted delivery state, explicit request deadlines, and claim leases or one worker to recover after crashes. Drain only acknowledged entries, expire claims after restart, and keep temporary failures eligible with their next-attempt time. Cap queue rows, bytes and age. On saturation keep older queued data and record dropped new attempts with a health alarm. Lost outbox writes must be visible; authentication proceeds when the telemetry-only write or remote delivery fails. Track queue depth and oldest age, attempts, latency, permanent failures, lost records, successful sends and last healthy delivery. Exclude credentials and record bodies from monitoring logs.
 
 Synchronous delivery is easy to inspect in a local smoke test but couples sign-in to network and evaluation latency and needs separate treatment for response loss. An in-memory background task removes network delay from the request but loses outstanding events on restart. A durable local outbox and separate sender is the initial demo target in 009E. Task 009D can verify mapping with a local test sink or explicitly bounded development-only sender. Keep remote calls outside the authentication transaction and defer a dedicated broker until load or operational requirements justify it. See the [demo application specification](DEMO_APPLICATION_SPEC.md) and [roadmap](DEVELOPMENT_ROADMAP.md).
+
+## Task 009B implementation
+
+Revision `0004` is the implemented namespace and admission baseline for Tasks 009C–009F.
+See the [namespace migration guide](IDENTITY_NAMESPACE_MIGRATION.md) for final behavior.
+All prior incident and alert state is archived, including single-scope evidence that
+may have depended on a shared baseline. Lookup IDs and audit links are preserved.
+Approved scoped replay creates fresh findings. Website and Windows adapters remain planned.
