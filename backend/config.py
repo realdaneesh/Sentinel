@@ -2,7 +2,7 @@
 
 from pathlib import Path
 from typing import Literal
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     ALGORITHM: Literal["HS256"] = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
     SIMULATOR_PERSISTENCE_ENABLED: bool = False
+    INGESTION_MAX_BODY_BYTES: int = Field(default=16384, ge=1, le=1048576)
+    INGESTION_RATE_LIMIT: int = Field(default=300, ge=1, le=1000000)
+    INGESTION_RATE_WINDOW_SECONDS: int = Field(default=60, ge=1, le=3600)
 
     @model_validator(mode="after")
     def validate_signing_key(self) -> "Settings":

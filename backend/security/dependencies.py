@@ -28,8 +28,8 @@ def require_producer(
     return producer
 
 
-def require_producer_source(producer: EventProducer, source: str) -> None:
-    if producer.source != source and not (settings.ENVIRONMENT == "testing" and producer.source == "*"):
+def require_producer_source(bound_source: str, source: str) -> None:
+    if bound_source != source and not (settings.ENVIRONMENT == "testing" and bound_source == "*"):
         raise HTTPException(status_code=403, detail="Producer is not authorized for this source")
 
 

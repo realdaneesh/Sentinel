@@ -23,6 +23,14 @@ incident_events = Table(
 class Incident(Base):
     __tablename__ = "incidents"
 
+    account_id: Mapped[str | None] = mapped_column(ForeignKey("monitored_accounts.id"))
+    archive_reason: Mapped[str | None] = mapped_column(String(32))
+    account = relationship("MonitoredAccount", lazy="joined")
+
+    @property
+    def namespace_id(self) -> str | None:
+        return self.account.namespace_id if self.account is not None else None
+
     incident_id: Mapped[str] = mapped_column(
         String(128),
         primary_key=True,
@@ -114,7 +122,7 @@ class Incident(Base):
     __table_args__ = (
         Index("ix_incidents_user_id_status", "user_id", "status"),
         Index("ix_incidents_severity_risk", "severity", "risk_score"),
-        Index("uq_current_incident_fingerprint", "user_id", "incident_type",
+        Index("uq_current_incident_fingerprint", "account_id", "incident_type",
               "evidence_fingerprint", unique=True,
               sqlite_where=text("is_current = 1 AND evidence_fingerprint IS NOT NULL"),
               postgresql_where=text("is_current = true AND evidence_fingerprint IS NOT NULL")),

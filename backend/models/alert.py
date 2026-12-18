@@ -12,6 +12,14 @@ from .base import utc_now
 class Alert(Base):
     __tablename__ = "alerts"
 
+    @property
+    def account_id(self) -> str | None:
+        return self.incident.account_id
+
+    @property
+    def namespace_id(self) -> str | None:
+        return self.incident.namespace_id
+
     alert_id: Mapped[str] = mapped_column(
         String(128),
         primary_key=True,

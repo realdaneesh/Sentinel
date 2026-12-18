@@ -1,6 +1,6 @@
 # Backend API reference
 
-Generated from the application OpenAPI schema during Task 008F. Default prefix is `/api/v1`.
+Generated from the application OpenAPI schema through Task 009B. Default prefix is `/api/v1`.
 
 JWT means `Authorization: Bearer <token>`. Admins also have analyst/viewer permissions. Public registration creates viewers only. Producer administration and recovery are local CLI operations, with no HTTP endpoints.
 
@@ -16,7 +16,8 @@ Runtime authorization errors are 401/403, missing records 404, invalid input 422
 | PATCH | `/api/v1/auth/users/{user_id}/role` | HTTPBearer | UserRoleUpdate | UserResponse, HTTPValidationError |
 | POST | `/api/v1/events` | APIKeyHeader | none / manual ingestion JSON | EventIngestResponse, ErrorResponse |
 | GET | `/api/v1/events` | HTTPBearer | none / manual ingestion JSON | PaginatedEventListResponse, HTTPValidationError |
-| POST | `/api/v1/events/login` | APIKeyHeader | none / manual ingestion JSON | EventIngestResponse |
+| POST | `/api/v1/events/login` | APIKeyHeader | none / manual ingestion JSON | EventIngestResponse, ErrorResponse |
+| GET | `/api/v1/authentication-namespaces` | HTTPBearer | none | NamespaceResponse array |
 | GET | `/api/v1/events/{event_id}` | HTTPBearer | none / manual ingestion JSON | LoginEventResponse, ErrorResponse, HTTPValidationError |
 | GET | `/api/v1/incidents` | HTTPBearer | none / manual ingestion JSON | PaginatedIncidentListResponse, HTTPValidationError |
 | GET | `/api/v1/incidents/{incident_id}` | HTTPBearer | none / manual ingestion JSON | IncidentDetailResponse, HTTPValidationError |
@@ -32,7 +33,9 @@ Runtime authorization errors are 401/403, missing records 404, invalid input 422
 - Event, incident and alert reads require viewer, analyst or admin. Incident/alert PATCH requires analyst or admin. Incident PATCH accepts status and description; alert PATCH accepts `is_acknowledged: true` and optional `acknowledged_by`. The latter is caller-supplied attribution; audit actor remains the authenticated user. False acknowledgement returns 422.
 - Lists return `{total,limit,offset,items}` with default limit 50, maximum 200 and nonnegative offset. Events filter user_id, start_time, end_time, event_type, ip_address and source. Incidents filter user_id, severity, status, min/max_risk_score, start/end_time and include_historical. Alerts filter severity, is_acknowledged, incident_id and include_historical. Details include events or incident as indicated by response schemas.
 - `/events` and `/events/login`, including GET routes, are also mounted at root and hidden from OpenAPI. Canonical POST uses strict v1 JSON described in API_CONTRACTS.md; its manually parsed body is absent from OpenAPI. Missing/invalid producer credentials return 401; source mismatch 403; malformed JSON 400; content type 415 on canonical POST; conflict 409; storage 503.
-- Login convenience POST maps status, source_ip, device and application; missing schema_version defaults to 1.0, source to api-login-endpoint, and event_id is generated randomly. Producers needing replay guarantees must supply stable event IDs.
+- Event, incident and alert lists accept exact `namespace_id`. Responses add nullable `namespace_id` and `account_id`. Incidents also expose `archive_reason`. Namespace discovery is read-only and protected by operator RBAC. See the [frontend handover](009B_FRONTEND_HANDOVER.md).
+- All ingestion routes enforce body size and framing and use a shared producer quota. Oversized requests return 413. Quota exhaustion returns 429 with `Retry-After`. Disabled namespace keys return 401. Cross-namespace ID conflicts do not disclose evidence.
+- Login convenience POST maps status, source_ip, device and application. Accepted status values are success, successful, failure and failed. A missing schema_version defaults to 1.0, source to api-login-endpoint, and event_id is generated randomly. Producers needing replay guarantees must supply stable event IDs.
 - Simulator generate requires admin. Body fields: scenario, seed=42, optional count/reference_time, ingest=false. Response: scenario, seed, count, ingested, events. Persistence additionally requires development/testing and SIMULATOR_PERSISTENCE_ENABLED=true; otherwise 403. Invalid reference times/counts are not consistently mapped to 422 (known limitation).
 - `/health` is public liveness only; it does not check database availability. There is no dedicated recovery/status HTTP route; event detail exposes detection_status. Recovery uses `python -m backend.manage reevaluate-due`.
 
@@ -44,6 +47,28 @@ The following is the OpenAPI component schema snapshot. Passwords are accepted f
 {
   "AlertDetailResponse": {
     "properties": {
+      "account_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Account Id"
+      },
+      "namespace_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Namespace Id"
+      },
       "alert_id": {
         "type": "string",
         "title": "Alert Id"
@@ -138,6 +163,28 @@ The following is the OpenAPI component schema snapshot. Passwords are accepted f
   },
   "AlertResponse": {
     "properties": {
+      "account_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Account Id"
+      },
+      "namespace_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Namespace Id"
+      },
       "alert_id": {
         "type": "string",
         "title": "Alert Id"
@@ -351,6 +398,39 @@ The following is the OpenAPI component schema snapshot. Passwords are accepted f
   },
   "IncidentDetailResponse": {
     "properties": {
+      "account_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Account Id"
+      },
+      "namespace_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Namespace Id"
+      },
+      "archive_reason": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Archive Reason"
+      },
       "incident_id": {
         "type": "string",
         "title": "Incident Id"
@@ -519,6 +599,39 @@ The following is the OpenAPI component schema snapshot. Passwords are accepted f
   },
   "IncidentResponse": {
     "properties": {
+      "account_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Account Id"
+      },
+      "namespace_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Namespace Id"
+      },
+      "archive_reason": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Archive Reason"
+      },
       "incident_id": {
         "type": "string",
         "title": "Incident Id"
@@ -714,6 +827,28 @@ The following is the OpenAPI component schema snapshot. Passwords are accepted f
   },
   "LoginEventResponse": {
     "properties": {
+      "account_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Account Id"
+      },
+      "namespace_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Namespace Id"
+      },
       "event_id": {
         "type": "string",
         "title": "Event Id"
@@ -801,6 +936,39 @@ The following is the OpenAPI component schema snapshot. Passwords are accepted f
       "created_at"
     ],
     "title": "LoginEventResponse"
+  },
+  "NamespaceResponse": {
+    "properties": {
+      "id": {
+        "type": "string",
+        "title": "Id"
+      },
+      "slug": {
+        "type": "string",
+        "title": "Slug"
+      },
+      "name": {
+        "type": "string",
+        "title": "Name"
+      },
+      "kind": {
+        "type": "string",
+        "title": "Kind"
+      },
+      "is_active": {
+        "type": "boolean",
+        "title": "Is Active"
+      }
+    },
+    "type": "object",
+    "required": [
+      "id",
+      "slug",
+      "name",
+      "kind",
+      "is_active"
+    ],
+    "title": "NamespaceResponse"
   },
   "PaginatedAlertListResponse": {
     "properties": {

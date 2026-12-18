@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..models.base import utc_now
 from ..models.incident import Incident
+from ..models.identity import MonitoredAccount
 
 
 def list_incidents(
@@ -20,9 +21,12 @@ def list_incidents(
     limit: int = 50,
     offset: int = 0,
     include_historical: bool = False,
+    namespace_id: str | None = None,
 ) -> tuple[int, list[Incident]]:
     """List incidents with filtering and pagination."""
     query = select(Incident)
+    if namespace_id is not None:
+        query = query.where(Incident.account.has(MonitoredAccount.namespace_id == namespace_id))
     if not include_historical:
         query = query.where(Incident.is_current.is_(True))
 

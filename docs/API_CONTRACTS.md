@@ -3,7 +3,7 @@
 Status: v1 payload and response contract, now implemented by the backend. Payload
 definitions are in [EVENT_SCHEMA.md](EVENT_SCHEMA.md). Task 008B adds producer
 authentication to every HTTP ingestion route. `source` is metadata checked against
-the authenticated producer's assigned source, never a credential.
+the authenticated producer’s exact source alias. The verified key resolves the namespace server-side.
 Task 008D implements event-ID-targeted concurrent replay and strict duplicate-key
 and optional-null validation. See
 [database migrations and transactions](DATABASE_MIGRATIONS_AND_TRANSACTIONS.md)
@@ -23,7 +23,7 @@ event JSON and authorized replay/conflict behavior are unchanged.
 Task 008C accepts future-dated v1 events but leaves them with
 `detection_result: null` and persisted `detection_status: pending` until a later
 explicit processing time. Authorized ingestion of late events reevaluates the
-affected exact identity. The local `reevaluate-due` command can advance pending
+affected scoped account. The local `reevaluate-due` command can advance pending
 events without an HTTP endpoint. Incident and alert list endpoints now default to
 current records and accept `include_historical=true`; detail endpoints can still
 retrieve historical records by ID. These are backend orchestration changes, not
@@ -54,7 +54,7 @@ An authorized viewer or analyst can query `GET /api/v1/events/{event_id}` and
 read `detection_status` (`pending`, `evaluated`, or `failed`) to distinguish those
 states. Producer keys alone do not authorize that read.
 
-An identical retry returns **200 OK** with `status: "duplicate"`, the original
+An identical authorized retry in the same namespace returns **200 OK** with `status: "duplicate"`, the original
 `event_id`, response `schema_version: "1.0"`, and the currently stored
 `detection_result` (possibly null). Do not insert a second event or dispatch detection again.
 The request body's `event_id` is the idempotency key; no separate
@@ -62,7 +62,7 @@ The request body's `event_id` is the idempotency key; no separate
 constraint and event-ID-targeted conflict handling, including concurrent requests. Duplicate
 comparison and retention semantics are specified in EVENT_SCHEMA.md.
 
-An existing ID with a different validated payload returns **409 Conflict**:
+A different validated payload or an ID owned by another namespace returns **409 Conflict** with the same generic envelope. No original evidence is returned.
 
 ```json
 {"error":{"code":"EVENT_ID_CONFLICT","message":"event_id already exists with different content","details":[{"field":"event_id","code":"conflict"}]}}
@@ -74,8 +74,10 @@ whole-body errors. Do not echo submitted secrets or full event contents.
 
 | Status | error.code | Behavior |
 | --- | --- | --- |
-| 400 | INVALID_JSON | Malformed JSON, including duplicate object keys; no persistence |
-| 415 | UNSUPPORTED_MEDIA_TYPE | Content type is not application/json; no persistence |
+| 400 | INVALID_JSON / INVALID_BODY_FRAMING | Malformed JSON, duplicate object keys, or inconsistent framing. No event stored. |
+| 413 | PAYLOAD_TOO_LARGE | Request exceeds the body limit. No event stored. |
+| 429 | RATE_LIMITED | Authenticated producer quota exhausted. Retry after the number of seconds in `Retry-After`. |
+| 415 | UNSUPPORTED_MEDIA_TYPE | Unsupported canonical media type or content encoding. Encoding errors use `UNSUPPORTED_CONTENT_ENCODING`. No event stored. |
 | 422 | VALIDATION_ERROR | Wrong JSON shape, missing/unknown fields, null optional field, invalid value, or unsupported version; no persistence |
 | 409 | EVENT_ID_CONFLICT | Existing ID with different valid content; original event remains |
 | 503 | STORAGE_UNAVAILABLE | Cannot confirm durable storage; retry with the same ID |
@@ -86,9 +88,9 @@ For example, a timestamp without a timezone returns **422**:
 {"error":{"code":"VALIDATION_ERROR","message":"Event validation failed","details":[{"field":"timestamp","code":"invalid_utc_timestamp"}]}}
 ```
 
-Validation detail codes: `required`, `unknown_field`, `invalid_type`,
-`invalid_value`, `unsupported_version`, `invalid_utc_timestamp`, and
-`invalid_ip_address`. Error detail ordering is unspecified. A non-object body uses
+Canonical validation detail codes include `required`, `unknown_field`, `invalid_type`,
+`invalid_value`, `invalid_utc_timestamp`, and `invalid_ip_address`. An unsupported
+version currently produces `invalid_value` on `schema_version`. Error detail ordering is unspecified. A non-object body uses
 `field: "$"` and `code: "invalid_type"`. Validation takes precedence over
 duplicate/conflict lookup. Clients must branch on status/codes, not message text.
 
@@ -96,7 +98,7 @@ duplicate/conflict lookup. Clients must branch on status/codes, not message text
 
 1. Validate and atomically persist the event contract. Keep `user_id`,
    `timestamp`, and source metadata intact. Deduplicate before loading history.
-2. Read all eligible events for the exact user at a nondecreasing, aware UTC
+2. Read all eligible events for the exact monitored account at a nondecreasing, aware UTC
    processing time. Build inclusive 15-minute burst windows per event and use
    all strictly earlier successes for novelty. Future events do not enter either
    input. Late events trigger full identity recomputation. Historical what-if
@@ -150,3 +152,13 @@ the count. It returns `{rule_id, triggered, failed_attempts, reason}` only.
 5. Run `python -m pytest -q` from the repository root. Contract fixture validation
    uses only the standard library plus the existing pytest dependency. The adapter
    integration test verifies compatibility with the unchanged detector. Backend concurrency, HTTP errors and storage guarantees now have integration tests. See [API reference](BACKEND_API_REFERENCE.md) for the complete implemented route and schema inventory.
+
+## Compatibility routes and limits
+
+Both canonical and both convenience POST routes share a body limit and producer quota.
+Defaults are 16,384 bytes and 300 authenticated requests per 60-second fixed window.
+Actual body bytes are checked even without Content-Length. The convenience route accepts
+case-insensitive `success` and `successful`, or `failure` and `failed` when
+`event_type` is absent. Other values receive 422. Supply a stable event ID for replay.
+Both forms bound `failure_reason` to 256 characters and reject NUL or invalid Unicode in
+persisted text. See [operational configuration](IDENTITY_NAMESPACE_MIGRATION.md).

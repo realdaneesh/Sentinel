@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Your dashboard | Employee portal{% endblock %}
+{% block header_action %}
+<form method="post" action="{% url 'employees:logout' %}">
+  {% csrf_token %}
+  <button type="submit" class="button secondary">Sign out</button>
+</form>
+{% endblock %}
+{% block content %}
+<section class="welcome" aria-labelledby="welcome-heading">
+  <h1 id="welcome-heading">Welcome, {{ employee.display_name }}</h1>
+  <p class="muted">View your employee account details.</p>
+</section>
+<section class="panel account" aria-labelledby="account-heading">
+  <h2 id="account-heading">Your account</h2>
+  <dl>
+    <div><dt>Employee ID</dt><dd class="identifier">{{ employee.employee_id }}</dd></div>
+    <div><dt>Username</dt><dd>{{ employee.username }}</dd></div>
+    {% if employee.department %}
+      <div><dt>Department</dt><dd>{{ employee.department }}</dd></div>
+    {% endif %}
+    <div><dt>Account status</dt><dd>Active</dd></div>
+  </dl>
+</section>
+{% endblock %}

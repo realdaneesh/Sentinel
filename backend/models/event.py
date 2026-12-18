@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from typing import Any
-from sqlalchemy import DateTime, Index, JSON, String, Text
+from sqlalchemy import DateTime, ForeignKey, Index, JSON, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..database import Base
@@ -11,6 +11,14 @@ from .base import utc_now
 
 class LoginEvent(Base):
     __tablename__ = "login_events"
+
+    account_id: Mapped[str | None] = mapped_column(ForeignKey("monitored_accounts.id"))
+    producer_id: Mapped[str | None] = mapped_column(ForeignKey("event_producers.id"))
+    account = relationship("MonitoredAccount", lazy="joined")
+
+    @property
+    def namespace_id(self) -> str | None:
+        return self.account.namespace_id if self.account is not None else None
 
     # Contract specifies stable globally unique opaque string, 1-128 chars
     event_id: Mapped[str] = mapped_column(
@@ -92,6 +100,7 @@ class LoginEvent(Base):
     )
 
     __table_args__ = (
+        Index("ix_login_events_account_timestamp", "account_id", "timestamp"),
         Index("ix_login_events_user_timestamp", "user_id", "timestamp"),
         Index("ix_login_events_user_type_timestamp", "user_id", "event_type", "timestamp"),
     )

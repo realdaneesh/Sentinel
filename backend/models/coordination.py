@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, Integer, String
+from sqlalchemy import DateTime, ForeignKey, Integer
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..database import Base
@@ -11,7 +11,7 @@ from ..database import Base
 class IdentityProcessingState(Base):
     __tablename__ = "identity_processing_states"
 
-    user_id: Mapped[str] = mapped_column(String(256), primary_key=True)
+    account_id: Mapped[str] = mapped_column(ForeignKey("monitored_accounts.id"), primary_key=True)
     evaluated_through: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     lock_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 

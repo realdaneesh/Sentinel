@@ -14,6 +14,9 @@ IncidentSeverity = Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"]
 class IncidentResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
+    account_id: str | None = None
+    namespace_id: str | None = None
+    archive_reason: str | None = None
     incident_id: str
     evidence_fingerprint: str | None = None
     is_current: bool = True

@@ -1,16 +1,15 @@
 # Authentication event contract v1
 
-Status: proposed shared contract. Ingestion, persistence, and result orchestration
-are not implemented by this document. The existing failed-login rule is implemented
-separately in `services/detection/rules.py`; standalone signal scoring is described
-in [RISK_SCORING.md](RISK_SCORING.md).
+The backend implements this v1 contract. See the [ingestion API](API_CONTRACTS.md)
+for request and response behavior and the [telemetry design](AUTHENTICATION_TELEMETRY_ARCHITECTURE.md)
+for proposed evolution.
 
 ## Event JSON
 
 One JSON object represents one authentication attempt. Field names and enum values
 are case-sensitive. Unknown fields are rejected in v1; optional fields must be
 omitted when unavailable, not set to null. No string coercion or whitespace trimming
-is performed. All strings must have no leading/trailing whitespace.
+is performed. The validated identifiers and IP address reject surrounding whitespace.
 
 | Field | Required | Constraints |
 | --- | --- | --- |
@@ -21,11 +20,10 @@ is performed. All strings must have no leading/trailing whitespace.
 | timestamp | yes | UTC-aware ISO 8601 string as defined below |
 | ip_address | no | IPv4 or IPv6 literal; no hostname, port, CIDR, or zone ID |
 | device_id | no | Opaque device identifier; 1–256 characters |
-| source | yes | Producer identifier, e.g. `sentinel-simulator`; 1–64 characters |
+| source | yes | Configured source label, e.g. `sentinel-simulator`; 1–64 characters |
+| failure_reason | no | Optional string, maximum 256 characters. Omit when unavailable. Exclude authentication secrets. |
 
-`user_id` is compared exactly, including case. Producers must agree on the same
-stable identity namespace; unrelated accounts must never share a `user_id`.
-Identifiers are opaque and are not required to be UUIDs.
+`user_id` is compared exactly, including case, within the namespace resolved from the verified producer. The v1 request carries no internal account ID or trusted namespace field. Identifiers are opaque and may use UUIDs.
 
 Timestamps use `YYYY-MM-DDTHH:MM:SS[.ffffff]Z` or the equivalent `+00:00`
 suffix, with 1–6 fractional digits when present. A real calendar date is required.
@@ -37,7 +35,7 @@ Historical timestamps are also valid; ingestion time is not event time.
 
 ## Identity, duplicates, and versioning
 
-Uniqueness is global across sources. The producer must retain the same `event_id`
+Event ID uniqueness is global across namespaces. Only an authorized same-namespace identical replay receives the stored result. The producer must retain the same `event_id`
 when retrying. The ingestion layer must atomically enforce uniqueness before
 events reach detection; the detector itself does not deduplicate.
 

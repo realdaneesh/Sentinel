@@ -15,6 +15,7 @@ from sqlalchemy.orm import sessionmaker
 
 from backend.database import Base, require_current_schema
 from backend.models import Incident, LoginEvent, User
+from backend.models.identity import MonitoredAccount
 from backend.models.coordination import IdentityProcessingState
 from backend.schemas.event import EventIngestPayload
 from backend.services.event_service import EventConflictError, StorageUnavailableError, ingest_event
@@ -143,7 +144,7 @@ def test_postgres_same_and_unrelated_identity_concurrency_and_watermarks(pg_engi
         assert list(pool.map(submit, work)) == [201] * len(work)
     with sessions() as db:
         rows = list(db.scalars(select(IdentityProcessingState)).all())
-        by_id = {row.user_id: row for row in rows}
+        by_id = {db.get(MonitoredAccount, row.account_id).external_user_id: row for row in rows}
         assert by_id["same"].lock_version == 4
         assert all(by_id[f"other-{i}"].lock_version == 1 for i in range(4))
         assert all(row.evaluated_through >= evaluation_time for row in rows)
@@ -213,7 +214,7 @@ def test_postgres_ingestion_and_reconciliation_failure_watermarks(pg_engine, mon
                                           evaluation_time=datetime(2026, 11, 15, tzinfo=timezone.utc))[0] == 201
     with sessions() as db:
         event = db.get(LoginEvent, "pg-reconcile-fail")
-        state = db.get(IdentityProcessingState, "failed-identity")
+        state = db.get(IdentityProcessingState, event.account_id)
         assert event.detection_status == "failed"
         assert state is None or state.evaluated_through is None
         assert db.scalar(select(func.count()).select_from(Incident)) == 0

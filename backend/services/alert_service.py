@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session, selectinload
 from ..models.alert import Alert
 from ..models.base import utc_now
 from ..models.incident import Incident
+from ..models.identity import MonitoredAccount
 
 
 def create_alert_for_incident(
@@ -57,9 +58,12 @@ def list_alerts(
     limit: int = 50,
     offset: int = 0,
     include_historical: bool = False,
+    namespace_id: str | None = None,
 ) -> tuple[int, list[Alert]]:
     """Query alerts with filtering and pagination."""
     query = select(Alert)
+    if namespace_id is not None:
+        query = query.where(Alert.incident.has(Incident.account.has(MonitoredAccount.namespace_id == namespace_id)))
     if not include_historical:
         query = query.where(Alert.is_current.is_(True))
 
@@ -75,7 +79,7 @@ def list_alerts(
 
     # Prioritize unacknowledged alerts by severity (CRITICAL, HIGH, MEDIUM, LOW) and recency
     ordered_query = (
-        query.order_by(Alert.is_acknowledged.asc(), Alert.created_at.desc())
+        query.options(selectinload(Alert.incident)).order_by(Alert.is_acknowledged.asc(), Alert.created_at.desc())
         .offset(offset)
         .limit(limit)
     )

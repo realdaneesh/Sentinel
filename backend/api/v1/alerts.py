@@ -32,6 +32,7 @@ router = APIRouter(prefix="/alerts", tags=["Alerts"])
     dependencies=[Depends(require_role(["viewer", "analyst"]))],
 )
 def get_alerts(
+    namespace_id: str | None = Query(None, description="Filter by namespace ID"),
     severity: str | None = Query(None, description="Filter by severity: LOW, MEDIUM, HIGH, CRITICAL"),
     is_acknowledged: bool | None = Query(None, description="Filter by acknowledgement state"),
     incident_id: str | None = Query(None, description="Filter alerts by associated incident"),
@@ -43,6 +44,7 @@ def get_alerts(
     """Retrieve security alerts ordered by acknowledgement priority and severity."""
     total, items = list_alerts(
         db,
+        namespace_id=namespace_id,
         severity=severity,
         is_acknowledged=is_acknowledged,
         incident_id=incident_id,
@@ -106,7 +108,8 @@ def patch_alert(
         if existing is None:
             raise HTTPException(status_code=404, detail=f"Alert not found: {alert_id}")
         incident = db.get(Incident, existing.incident_id)
-        lock_identity(db, incident.user_id)
+        if incident.account_id is not None:
+            lock_identity(db, incident.account_id)
         db.expire_all()
         updated = acknowledge_alert(db, alert_id,
                                     acknowledged_by=payload.acknowledged_by or actor.username,

@@ -1,6 +1,6 @@
 # Sentinel — AI-Powered Identity Threat Detection Platform
 
-Sentinel monitors authentication activity in real time, ingests structured login events, evaluates threats using deterministic rules and explainable heuristic risk scoring, correlates multi-stage attack episodes into security incidents, and dispatches prioritized alerts to security analysts.
+Sentinel ingests structured authentication events, evaluates them with deterministic rules and explainable risk scoring, and correlates suspicious activity into incidents with alerts available to analysts through the API.
 
 ## Engineering Collaboration
 
@@ -59,7 +59,7 @@ $env:DEBUG = 'true'
 - **Authentication (`/api/v1/auth`):** viewer-only public registration, login, profile, admin-only user listing and role management
 - **Ingestion (`/api/v1/events` & root `/events`):** source-bound producer key required for all POST routes; protected event queries and filtering
 - **Incidents (`/api/v1/incidents`):** List incidents, retrieve details with contributing event traces, update investigation status (`open`, `investigating`, `resolved`, `false_positive`)
-- **Alerts (`/api/v1/alerts`):** Prioritized security alerts, acknowledgement workflow (`is_acknowledged`, `acknowledged_by`)
+- **Alerts (`/api/v1/alerts`):** Persisted security alerts with severity and acknowledgement, ordered by acknowledgement state then recency
 - **Simulator (`/api/v1/simulator`):** admin-only `/generate`; API persistence also requires explicit development or testing enablement. The offline CLI needs no API credentials.
 
 ## Detection reevaluation
@@ -70,11 +70,11 @@ that is neither future-dated nor earlier than a persisted processing watermark:
 
 ```powershell
 .\.venv\Scripts\python.exe -m backend.manage reevaluate-due
-.\.venv\Scripts\python.exe -m backend.manage reevaluate-due --at 2026-11-15T12:00:00Z --identity synthetic-user
+.\.venv\Scripts\python.exe -m backend.manage reevaluate-due --at 2026-11-15T12:00:00Z --namespace internal-synthetic --identity synthetic-user
 ```
 
 The command is local and has no HTTP route. Late events automatically recompute
-their exact identity. Incident and alert lists show current records by default;
+their scoped account. Incident and alert lists show current records by default;
 `include_historical=true` includes superseded records. The supported original
 database adoption path, transaction policy, and recovery limits are in
 [database migrations and transactions](docs/DATABASE_MIGRATIONS_AND_TRANSACTIONS.md).
@@ -83,7 +83,14 @@ database adoption path, transaction policy, and recovery limits are in
 
 ## Documentation Links
 
+- [Product specification](docs/PROJECT_SPEC.md)
+- [Authentication telemetry architecture](docs/AUTHENTICATION_TELEMETRY_ARCHITECTURE.md)
+- [Behavioural intelligence architecture](docs/BEHAVIOURAL_INTELLIGENCE_ARCHITECTURE.md)
+- [Demonstration employee portal](docs/DEMO_APPLICATION_SPEC.md)
+- [Development roadmap](docs/DEVELOPMENT_ROADMAP.md)
 - [System Architecture & Schema Guide](docs/ARCHITECTURE.md)
+- [Identity namespace migration and operations](docs/IDENTITY_NAMESPACE_MIGRATION.md)
+- [Task 009B frontend handover](docs/009B_FRONTEND_HANDOVER.md)
 - [Database Migrations and Transactions](docs/DATABASE_MIGRATIONS_AND_TRANSACTIONS.md)
 - [Backend to Detection Engine Integration Contract](docs/BACKEND_DETECTION_INTEGRATION.md)
 - [Final Handover Report](docs/HANDOVER_REPORT.md)
@@ -97,3 +104,18 @@ database adoption path, transaction policy, and recovery limits are in
 ## Final backend integration review
 
 See [review and verification](docs/FINAL_BACKEND_REVIEW.md) and [complete API reference](docs/BACKEND_API_REFERENCE.md). Detection is rule-based; no trained ML model, real website telemetry connector, or Windows monitoring agent is implemented.
+
+## Authentication namespaces
+
+Register a namespace and exact source alias before provisioning an event key.
+Revision 0004 requires an approved provenance or quarantine plan for existing data.
+Use the [namespace migration guide](docs/IDENTITY_NAMESPACE_MIGRATION.md) before upgrading
+a populated database. Request limits and quotas apply across ingestion aliases.
+
+## Employee authentication demonstration
+
+The separate Django employee portal supports controlled provisioning, real sign-in, and a protected dashboard on localhost port 8001. See the [portal README](demo_apps/employee_portal/README.md) and [Task 009C handover](docs/009C_PORTAL_HANDOVER.md).
+
+## Optional employee telemetry
+
+Task 009D can send real employee login outcomes from the Django portal to a disposable Sentinel instance. The [telemetry handover](docs/009D_TELEMETRY_HANDOVER.md) documents the two-server setup, source-bound producer key, and verification steps.

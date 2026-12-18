@@ -12,6 +12,7 @@ from ..logging import logger
 from ..models.alert import Alert
 from ..models.base import utc_now
 from ..models.event import LoginEvent
+from ..models.identity import MonitoredAccount
 from ..models.incident import Incident
 from .coordination import lock_identity
 from services.detection.incident_correlation import INCIDENT_TYPE, correlate_incidents
@@ -126,12 +127,12 @@ def _refresh_alerts(db: Session, incident: Incident) -> None:
         ))
 
 
-def _reconcile_incidents(db: Session, identity: str, results: list[dict[str, Any]],
+def _reconcile_incidents(db: Session, account: MonitoredAccount, results: list[dict[str, Any]],
                          eligible: list[LoginEvent]) -> None:
     by_id = {event.event_id: event for event in eligible}
     old = list(db.execute(
         select(Incident).options(selectinload(Incident.events), selectinload(Incident.alerts))
-        .where(Incident.user_id == identity, Incident.incident_type == INCIDENT_TYPE,
+        .where(Incident.account_id == account.id, Incident.incident_type == INCIDENT_TYPE,
                Incident.is_current.is_(True))
         .order_by(Incident.created_at, Incident.incident_id)
     ).scalars().all())
@@ -160,9 +161,9 @@ def _reconcile_incidents(db: Session, identity: str, results: list[dict[str, Any
             incident = Incident(
                 incident_id=f"inc-{uuid4().hex}",
                 title="Failed Login Burst Followed By Unfamiliar Login",
-                description=(f"Identity {identity} experienced a burst of failed logins "
+                description=(f"Identity {account.external_user_id} experienced a burst of failed logins "
                              "followed by an unfamiliar successful authentication."),
-                user_id=identity, incident_type=result["incident_type"], status="open",
+                user_id=account.external_user_id, account_id=account.id, incident_type=result["incident_type"], status="open",
                 split_from_id=old[split_sources[0][1]].incident_id if split_sources else None,
             )
             db.add(incident)
@@ -208,14 +209,17 @@ def _reconcile_incidents(db: Session, identity: str, results: list[dict[str, Any
             alert.is_current = False
 
 
-def reconcile_identity(db: Session, identity: str, *, evaluation_time: datetime) -> None:
+def reconcile_identity(db: Session, account_id: str, *, evaluation_time: datetime) -> None:
     """Correctness-first full-history recomputation for one exact identity."""
     now = _evaluation_time(evaluation_time)
-    state = lock_identity(db, identity)
+    account = db.get(MonitoredAccount, account_id)
+    if account is None or account.namespace.kind == "legacy":
+        return
+    state = lock_identity(db, account_id)
     if state.evaluated_through is not None:
         now = max(now, _utc(state.evaluated_through))
     events = list(db.execute(
-        select(LoginEvent).where(LoginEvent.user_id == identity)
+        select(LoginEvent).where(LoginEvent.account_id == account_id)
         .order_by(LoginEvent.timestamp, LoginEvent.event_id)
     ).scalars().all())
     eligible = [event for event in events if _utc(event.timestamp) <= now]
@@ -228,12 +232,14 @@ def reconcile_identity(db: Session, identity: str, *, evaluation_time: datetime)
         result = _result(event, eligible)
         if event.detection_status != "evaluated" or event.detection_result != result:
             event.detection_status, event.detection_result = "evaluated", result
+    # The adapter hands detectors only one scoped account's history. Keeping the
+    # wire identity preserves offline fingerprint and explanation compatibility.
     correlated = correlate_incidents(
         [_wire(event) for event in eligible], evaluation_time=now,
         correlation_window=timedelta(minutes=settings.DEFAULT_CORRELATION_WINDOW_MINUTES),
         min_history=settings.MIN_HISTORY_FOR_NOVELTY,
     )
-    _reconcile_incidents(db, identity, correlated, eligible)
+    _reconcile_incidents(db, account, correlated, eligible)
     state.evaluated_through = now
     db.commit()
 
@@ -243,7 +249,7 @@ def process_event_detection(db: Session, event: LoginEvent,
     """Evaluate at processing time; future events remain pending until reevaluation."""
     now = _evaluation_time(evaluation_time or datetime.now(timezone.utc))
     try:
-        reconcile_identity(db, event.user_id, evaluation_time=now)
+        reconcile_identity(db, event.account_id, evaluation_time=now)
     except Exception:
         db.rollback()
         logger.error("Detection reconciliation failed for event %s", event.event_id)

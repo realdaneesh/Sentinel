@@ -13,6 +13,8 @@ AlertSeverity = Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"]
 class AlertResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
+    account_id: str | None = None
+    namespace_id: str | None = None
     alert_id: str
     incident_id: str
     alert_type: str

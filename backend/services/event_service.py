@@ -3,12 +3,13 @@
 from datetime import datetime
 from typing import Any
 from sqlalchemy import func, select
-from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from ..models.event import LoginEvent
+from ..models.identity import MonitoredAccount
+from .coordination import insert_for_dialect
+from .identity_service import internal_namespace, get_or_create_account
 from ..schemas.event import EventIngestPayload
 from .detection_adapter import process_event_detection
 
@@ -29,6 +30,8 @@ def ingest_event(
     payload: EventIngestPayload,
     run_detection: bool = True,
     evaluation_time: datetime | None = None,
+    namespace_id: str | None = None,
+    producer_id: str | None = None,
 ) -> tuple[int, str, dict[str, Any] | None]:
     """Ingest a validated authentication event atomically and trigger detection orchestration.
 
@@ -46,18 +49,15 @@ def ingest_event(
                   timestamp=payload.parsed_datetime(), event_type=payload.event_type,
                   source=payload.source, ip_address=payload.ip_address,
                   device_id=payload.device_id, failure_reason=payload.failure_reason,
-                  payload_hash=payload_hash, raw_payload=payload.model_dump(),
+                  payload_hash=payload_hash, raw_payload=payload.model_dump(), producer_id=producer_id,
                   detection_status="pending")
-    dialect = db.get_bind().dialect.name
-    if dialect == "sqlite":
-        stmt = sqlite_insert(LoginEvent).values(**values).on_conflict_do_nothing(
-            index_elements=[LoginEvent.event_id])
-    elif dialect == "postgresql":
-        stmt = pg_insert(LoginEvent).values(**values).on_conflict_do_nothing(
-            index_elements=[LoginEvent.event_id])
-    else:
-        raise StorageUnavailableError("Unsupported database dialect")
     try:
+        if namespace_id is None:
+            namespace_id = internal_namespace(db)
+        values["account_id"] = get_or_create_account(db, namespace_id, payload.user_id)
+        stmt = insert_for_dialect(db, LoginEvent).values(**values).on_conflict_do_nothing(
+            index_elements=[LoginEvent.event_id],
+        )
         inserted = db.execute(stmt).rowcount == 1
         if inserted:
             db.commit()  # Transaction A: accepted event is durable before detection.
@@ -74,7 +74,7 @@ def ingest_event(
     if existing is None:
         raise StorageUnavailableError("Event storage unavailable")
     if not inserted:
-        if existing.payload_hash == payload_hash:
+        if existing.namespace_id == namespace_id and existing.payload_hash == payload_hash:
             return 200, "duplicate", existing.detection_result
         raise EventConflictError(payload.event_id)
 
@@ -102,10 +102,13 @@ def list_events(
     source: str | None = None,
     limit: int = 50,
     offset: int = 0,
+    namespace_id: str | None = None,
 ) -> tuple[int, list[LoginEvent]]:
     """List login events with optional filters and pagination."""
     query = select(LoginEvent)
 
+    if namespace_id is not None:
+        query = query.where(LoginEvent.account.has(MonitoredAccount.namespace_id == namespace_id))
     if user_id:
         query = query.where(LoginEvent.user_id == user_id)
     if start_time:
