@@ -1,0 +1,22 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Employee portal{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/portal.css' %}">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <a class="brand" href="{% url 'employees:home' %}">
+      <span class="brand-mark" aria-hidden="true">S</span>
+      Employee portal
+    </a>
+    {% block header_action %}{% endblock %}
+  </header>
+  <main id="main" class="{% block main_class %}content{% endblock %}">
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Sign in | Employee portal{% endblock %}
+{% block main_class %}content sign-in-layout{% endblock %}
+{% block content %}
+<section class="panel sign-in" aria-labelledby="heading">
+  <h1 id="heading">Employee sign in</h1>
+  <p class="muted intro">Use the username and password provided by your portal administrator.</p>
+  {% if throttled %}
+    <p class="form-error" role="alert">Too many sign-in attempts. Wait a moment and try again.</p>
+  {% endif %}
+  {% if form.non_field_errors %}
+    <div class="form-error" role="alert">{{ form.non_field_errors }}</div>
+  {% endif %}
+  <form method="post" action="{% url 'employees:login' %}">
+    {% csrf_token %}
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    {% for field in form %}
+      <div class="field">
+        {{ field.label_tag }}
+        {{ field }}
+        {{ field.errors }}
+      </div>
+    {% endfor %}
+    <button type="submit" class="button primary">Sign in</button>
+  </form>
+</section>
+{% endblock %}

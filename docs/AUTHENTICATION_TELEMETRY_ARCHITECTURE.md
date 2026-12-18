@@ -167,3 +167,11 @@ See the [namespace migration guide](IDENTITY_NAMESPACE_MIGRATION.md) for final b
 All prior incident and alert state is archived, including single-scope evidence that
 may have depended on a shared baseline. Lookup IDs and audit links are preserved.
 Approved scoped replay creates fresh findings. Website and Windows adapters remain planned.
+
+## Task 009C portal boundary
+
+The portal now verifies credentials and publishes one sanitized local outcome per completed employee credential check. The adapter in Task 009D maps known outcomes to canonical v1 and derives optional network context at the request boundary. See the [Task 009C handover](009C_PORTAL_HANDOVER.md).
+
+## Task 009D implementation
+
+The employee portal sends known-account outcomes to the canonical Sentinel endpoint using an explicitly bound producer. The first implementation uses a single bounded synchronous attempt, direct-peer IP attribution, and a process-local aggregate for unknown attempts. The [Task 009D handover](009D_TELEMETRY_HANDOVER.md) describes the acknowledgement, outage and trusted-proxy boundaries.

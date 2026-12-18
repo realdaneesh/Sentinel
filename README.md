@@ -111,3 +111,11 @@ Register a namespace and exact source alias before provisioning an event key.
 Revision 0004 requires an approved provenance or quarantine plan for existing data.
 Use the [namespace migration guide](docs/IDENTITY_NAMESPACE_MIGRATION.md) before upgrading
 a populated database. Request limits and quotas apply across ingestion aliases.
+
+## Employee authentication demonstration
+
+The separate Django employee portal supports controlled provisioning, real sign-in, and a protected dashboard on localhost port 8001. See the [portal README](demo_apps/employee_portal/README.md) and [Task 009C handover](docs/009C_PORTAL_HANDOVER.md).
+
+## Optional employee telemetry
+
+Task 009D can send real employee login outcomes from the Django portal to a disposable Sentinel instance. The [telemetry handover](docs/009D_TELEMETRY_HANDOVER.md) documents the two-server setup, source-bound producer key, and verification steps.
