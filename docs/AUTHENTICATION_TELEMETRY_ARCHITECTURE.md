@@ -22,9 +22,9 @@ Today new events are committed in transaction A and normally reconciled synchron
 | Outcome and time | Emit exactly one observation after the verifier has decided success or failure. Capture the outcome time in UTC at that point and preserve it on retry. Exclude session refreshes, page views, logout and transport errors from login outcomes. |
 | Application | Set the registered source alias from server configuration. Obtain the producer key from a secret store or protected process environment. |
 | Client IP | Use the transport peer in a direct deployment. Behind a trusted proxy, use the validated client address supplied by the configured boundary. Omit when unavailable or untrustworthy. |
-| Browser recognition | Read the app-local recognition cookie, derive the source-specific opaque identifier and map it to v1 `device_id` once 009E enables recognition. |
+| Browser recognition | When configured, read the app-local recognition cookie and capture a source-bound pseudonymous v1 `device_id` at authentication time. |
 | User-Agent | Treat it as untrusted. If approved for a future contract, parse only coarse browser and OS family with bounded input and omit the raw string. |
-| Failure reason | Omit in the demo's v1 payload. A future version may carry an allowlisted coarse reason such as `invalid_credentials`. Keep employee-facing errors uniform. |
+| Failure reason | Use the fixed reason `authentication_rejected` for known-account failure. Keep employee-facing errors uniform. |
 
 At the internet-facing proxy, remove inbound forwarding headers supplied by the client and construct the canonical forwarding value. Restrict direct access to the origin and accept forwarded data only from configured proxy IPs or authenticated hops. For approved multi-hop deployments, walk from the socket peer through the known trusted chain and stop at the first untrusted address. Reject ambiguous/conflicting chain syntax and use a single parsed IPv4 or IPv6 value. Test direct callers, spoofed headers, trusted and untrusted hops, IPv6, and missing headers. Sentinel's request peer is the adapter or its proxy, so Sentinel cannot reconstruct the employee's client IP. See [FastAPI proxy guidance](https://fastapi.tiangolo.com/advanced/behind-a-proxy/).
 
@@ -151,14 +151,14 @@ Define and test a strict v2 schema before release, using an opt-in versioned end
 
 | Outcome | Producer action |
 | --- | --- |
-| 201 accepted or 200 duplicate with the expected ID and status | Acknowledge and remove the outbox row. Detection may still be pending or failed. |
+| 201 accepted or 200 duplicate with the expected ID and status | Mark the record delivered and retain it for the approved window. Detection may still be pending or failed. |
 | Network outage, timeout, uncertain response, 408, 429 or transient 5xx including 503 | Retry the original payload and ID with capped exponential backoff and jitter. Honor a valid `Retry-After` when present within the delivery policy. |
 | 400, 413, 415, 422 or 409 | Stop automatic retries for that record. Quarantine minimally under restricted access, expose a redacted reason code, and require approved correction/replay. |
-| 401 or 403 | Pause the affected producer and alert operators. Resume queued delivery after fixing credentials or source configuration. Unclassified permanent responses require investigation. |
+| 401 or 403 | Dead-letter the affected record and log the sanitized failure. Restore the original authorized binding and explicitly requeue eligible records. |
 
 Allocate an ID once after each authentic attempt and persist the canonical envelope before its first send. A timeout may occur after Sentinel commits. Retry with the same bytes or equivalent canonical data and never regenerate the ID merely because the acknowledgement got lost. Use a separate portal database outbox, persisted delivery state, explicit request deadlines, and claim leases or one worker to recover after crashes. Drain only acknowledged entries, expire claims after restart, and keep temporary failures eligible with their next-attempt time. Cap queue rows, bytes and age. On saturation keep older queued data and record dropped new attempts with a health alarm. Lost outbox writes must be visible; authentication proceeds when the telemetry-only write or remote delivery fails. Track queue depth and oldest age, attempts, latency, permanent failures, lost records, successful sends and last healthy delivery. Exclude credentials and record bodies from monitoring logs.
 
-Synchronous delivery is easy to inspect in a local smoke test but couples sign-in to network and evaluation latency and needs separate treatment for response loss. An in-memory background task removes network delay from the request but loses outstanding events on restart. A durable local outbox and separate sender is the initial demo target in 009E. Task 009D can verify mapping with a local test sink or explicitly bounded development-only sender. Keep remote calls outside the authentication transaction and defer a dedicated broker until load or operational requirements justify it. See the [demo application specification](DEMO_APPLICATION_SPEC.md) and [roadmap](DEVELOPMENT_ROADMAP.md).
+Task 009E implements the local SQLite outbox and an independently started worker. Each claim uses a fenced lease. The worker makes the HTTP request after the claim commits and retries an ambiguous response with the same event ID and original event time. See the [009E handover](009E_RELIABLE_TELEMETRY_HANDOVER.md) for lease limits, acknowledgement semantics and operator procedures.
 
 ## Task 009B implementation
 
@@ -174,4 +174,4 @@ The portal now verifies credentials and publishes one sanitized local outcome pe
 
 ## Task 009D implementation
 
-The employee portal sends known-account outcomes to the canonical Sentinel endpoint using an explicitly bound producer. The first implementation uses a single bounded synchronous attempt, direct-peer IP attribution, and a process-local aggregate for unknown attempts. The [Task 009D handover](009D_TELEMETRY_HANDOVER.md) describes the acknowledgement, outage and trusted-proxy boundaries.
+Task 009D introduced the canonical HTTP transport, direct-peer IP attribution and a process-local aggregate for unknown attempts. Task 009E retains the transport in the independent worker. The [Task 009D handover](009D_TELEMETRY_HANDOVER.md) records the original baseline.

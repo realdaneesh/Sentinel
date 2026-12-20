@@ -27,4 +27,4 @@ See [authentication telemetry architecture](AUTHENTICATION_TELEMETRY_ARCHITECTUR
 
 The implemented portal uses a custom Django account, separate SQLite sessions and a local employee outcome signal. See the [portal README](../demo_apps/employee_portal/README.md) and [handover](009C_PORTAL_HANDOVER.md).
 
-Task 009D implements one opt-in, synchronous HTTP delivery attempt per known outcome. See the [telemetry handover](009D_TELEMETRY_HANDOVER.md) for configuration and failure behavior.
+Task 009E persists one canonical event per eligible known-account credential check when telemetry is enabled. The independent worker handles delivery, retries and terminal outcomes. Browser recognition has a separate opt-in key. See the [009E handover](009E_RELIABLE_TELEMETRY_HANDOVER.md) for configuration, queue behavior and controlled verification.
