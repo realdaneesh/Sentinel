@@ -285,6 +285,10 @@ class TestEventRetrievalAndFiltering:
         assert res_single.status_code == 200
         assert res_single.json()["event_id"] == "evt-list-1"
         assert res_single.json()["user_id"] == "user_filter_a"
+        assert res_single.json()["timestamp"] == "2026-11-13T12:01:00Z"
+        assert res_single.json()["created_at"].endswith("Z")
+        assert all(item["timestamp"].endswith("Z") and item["created_at"].endswith("Z")
+                   for item in data_user["items"])
 
         # 404 for unknown event
         res_404 = client_with_db.get("/api/v1/events/evt-unknown")
