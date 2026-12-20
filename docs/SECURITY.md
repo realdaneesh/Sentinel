@@ -123,3 +123,5 @@ Task 009E gates collection of known-account events on explicit telemetry configu
 The separate employee portal uses a confined SQLite database, portal-specific configuration, Argon2id hashes, CSRF protection and database-backed sessions. Employee login has a local per-peer throttle. Public use requires a production HTTPS setup and shared ingress controls for both employee and admin login. See [portal security and telemetry](../demo_apps/employee_portal/README.md#security-and-telemetry).
 
 The delivery worker uses an operator-selected endpoint and source-bound producer key, rejects redirects, and requires verified TLS for non-loopback endpoints. The [009D handover](009D_TELEMETRY_HANDOVER.md) records the transport baseline.
+
+The [009F verification report](009F_AUTHENTICATION_INTEGRATION_VERIFICATION.md) records the local HTTPS rehearsal, operator-access checks, data inventory and deployment gates. The [operations runbook](AUTHENTICATION_OPERATIONS_RUNBOOK.md) covers producer recovery, queue retention and consistent SQLite snapshots.

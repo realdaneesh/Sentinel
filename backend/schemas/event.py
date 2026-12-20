@@ -170,6 +170,14 @@ class LoginEventResponse(BaseModel):
     detection_result: dict[str, Any] | None = None
     created_at: datetime
 
+    @field_validator("timestamp", "created_at")
+    @classmethod
+    def normalize_read_timestamp(cls, value: datetime) -> datetime:
+        # SQLite returns naive values for timestamps written in UTC.
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=timezone.utc)
+        return value.astimezone(timezone.utc)
+
 
 class PaginatedEventListResponse(BaseModel):
     total: int

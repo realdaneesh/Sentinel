@@ -103,7 +103,7 @@ database adoption path, transaction policy, and recovery limits are in
 
 ## Final backend integration review
 
-See [review and verification](docs/FINAL_BACKEND_REVIEW.md) and [complete API reference](docs/BACKEND_API_REFERENCE.md). Detection is rule-based; no trained ML model, real website telemetry connector, or Windows monitoring agent is implemented.
+See [review and verification](docs/FINAL_BACKEND_REVIEW.md) and the [complete API reference](docs/BACKEND_API_REFERENCE.md). Sentinel uses rule-based detection. The employee portal demonstrates genuine website authentication telemetry in an isolated environment.
 
 ## Authentication namespaces
 
@@ -119,3 +119,5 @@ The separate Django employee portal supports controlled provisioning, real sign-
 ## Optional employee telemetry
 
 Task 009E stores known employee authentication outcomes in a bounded portal outbox. An independent worker delivers the original v1 events, including an optional first-party browser identifier, to Sentinel. Use the [009E handover](docs/009E_RELIABLE_TELEMETRY_HANDOVER.md) to run the three processes against disposable databases and inspect the queue.
+
+Task 009F covers browser sign-in, analyst investigation, delivery recovery and operational limits. See the [verification report](docs/009F_AUTHENTICATION_INTEGRATION_VERIFICATION.md), [operations runbook](docs/AUTHENTICATION_OPERATIONS_RUNBOOK.md) and [analyst frontend handover](docs/FRONTEND_AUTHENTICATION_TELEMETRY_HANDOVER.md).

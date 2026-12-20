@@ -59,8 +59,8 @@ def read(database, sql, args=()):
 
 
 class Lab:
-    def __init__(self):
-        tag = f"009e-{uuid4().hex}"
+    def __init__(self, prefix="009e"):
+        tag = f"{prefix}-{uuid4().hex}"
         self.dir = ROOT / "sentinel-pytest" / tag
         self.dir.mkdir(parents=True)
         self.sentinel_db = self.dir / "sentinel.sqlite3"
