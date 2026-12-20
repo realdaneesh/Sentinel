@@ -6,7 +6,7 @@ from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
 
-from employees.telemetry_config import load_sentinel_config
+from employees.telemetry_config import load_queue_policy, load_sentinel_config
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -123,6 +123,22 @@ EMPLOYEE_LOGIN_LIMIT = 30
 EMPLOYEE_LOGIN_WINDOW = 60
 
 PORTAL_SENTINEL = load_sentinel_config(os.environ)
+PORTAL_OUTBOX = load_queue_policy(os.environ)
+PORTAL_RECOGNITION_KEY = os.environ.get("PORTAL_RECOGNITION_KEY", "")
+if PORTAL_RECOGNITION_KEY and (
+    len(PORTAL_RECOGNITION_KEY) < 50 or len(set(PORTAL_RECOGNITION_KEY)) < 16
+    or PORTAL_RECOGNITION_KEY == SECRET_KEY
+):
+    raise ImproperlyConfigured("Set PORTAL_RECOGNITION_KEY to a separate random value of at least 50 characters.")
+try:
+    PORTAL_RECOGNITION_AGE = int(os.environ.get("PORTAL_RECOGNITION_AGE", "2592000"))
+except ValueError:
+    PORTAL_RECOGNITION_AGE = 0
+if not 60 <= PORTAL_RECOGNITION_AGE <= 7776000:
+    raise ImproperlyConfigured("PORTAL_RECOGNITION_AGE must be between 60 and 7776000 seconds.")
+PORTAL_RECOGNITION_SECURE = not DEBUG
+DEFAULT_EXCEPTION_REPORTER_FILTER = "employees.browser.PortalExceptionReporterFilter"
+PORTAL_FAILURE_RESPONSE_FLOOR = 0.1
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,

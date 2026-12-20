@@ -118,6 +118,8 @@ registration and API exposure before collecting live records.
 
 ## Employee portal security
 
+Task 009E gates collection of known-account events on explicit telemetry configuration. The portal stores only the v1 event fields and non-secret delivery binding. Browser recognition uses a dedicated stable key, a signed host-only cookie and a scoped derived identifier. Secure and HttpOnly attributes protect the HTTPS cookie, and the portal treats recognition as observation only. Before collecting employee telemetry, approve the use and retention of pseudonymous IDs and direct-peer addresses, provide an appropriate employee notice, restrict queue and backup access, and assign responsibility for saturation, dead letters and key rotation. The [009E handover](009E_RELIABLE_TELEMETRY_HANDOVER.md) describes local controls, copied-cookie limits and server-side producer assumptions.
+
 The separate employee portal uses a confined SQLite database, portal-specific configuration, Argon2id hashes, CSRF protection and database-backed sessions. Employee login has a local per-peer throttle. Public use requires a production HTTPS setup and shared ingress controls for both employee and admin login. See [portal security and telemetry](../demo_apps/employee_portal/README.md#security-and-telemetry).
 
-Optional 009D telemetry uses an operator-selected endpoint and source-bound key, rejects redirects, and requires verified TLS for non-loopback endpoints. The [telemetry handover](009D_TELEMETRY_HANDOVER.md) documents the localhost-only test workflow and remaining deployment gates.
+The delivery worker uses an operator-selected endpoint and source-bound producer key, rejects redirects, and requires verified TLS for non-loopback endpoints. The [009D handover](009D_TELEMETRY_HANDOVER.md) records the transport baseline.

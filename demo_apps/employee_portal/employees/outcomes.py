@@ -16,5 +16,5 @@ class LoginOutcome:
     timestamp: datetime = field(default_factory=timezone.now)
 
 
-# Local subscribers receive only the immutable outcome. Delivery runs once in the login view.
+# Local subscribers receive only the immutable outcome. The view invokes persistence once.
 employee_login_observed = Signal()

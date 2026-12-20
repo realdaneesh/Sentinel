@@ -12,12 +12,13 @@ from uuid import uuid4
 from django.contrib.auth import SESSION_KEY
 from django.core.cache import cache
 from django.core.exceptions import ImproperlyConfigured
+from django.db import OperationalError
 from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
-from .models import Employee
+from .models import Employee, OutboxEvent
 from .outcomes import LoginOutcome
-from .telemetry import UnknownAttemptCounter, canonical_event, client_ip, handle_outcome
+from .telemetry import UnknownAttemptCounter, canonical_event, client_ip
 from .telemetry_config import load_sentinel_config
 from .telemetry_transport import DeliveryResult, _DeadlineReader, submit_event
 
@@ -26,6 +27,8 @@ ENV = {
     "PORTAL_SENTINEL_BASE_URL": "http://127.0.0.1:8000/",
     "PORTAL_SENTINEL_API_KEY": f"spk_{uuid4().hex}.{secrets.token_urlsafe(32)}",
     "PORTAL_SENTINEL_SOURCE": "employee-portal",
+    "PORTAL_SENTINEL_INSTALLATION": "test-installation",
+    "PORTAL_SENTINEL_NAMESPACE": "test-namespace",
 }
 CONFIG = load_sentinel_config(ENV)
 
@@ -241,8 +244,7 @@ class PortalTelemetryTests(TestCase):
 
     @override_settings(PORTAL_SENTINEL=CONFIG)
     def test_real_login_outcomes_once_with_no_forwarded_ip_or_account_details(self):
-        with patch("employees.telemetry.submit_event") as send, patch("employees.views.time.sleep"):
-            send.side_effect = lambda config, data: DeliveryResult(data["event_id"], "accepted", 201)
+        with patch("employees.telemetry_transport.submit_event") as send, patch("employees.views.time.sleep"):
             outcomes = (
                 (self.employee, self.password, "LOGIN_SUCCESS"),
                 (self.employee, "wrong", "LOGIN_FAILURE"),
@@ -254,7 +256,7 @@ class PortalTelemetryTests(TestCase):
                     "username": account.username, "password": password, "event_type": "forged",
                 }, REMOTE_ADDR="2001:0db8::1", HTTP_X_FORWARDED_FOR="198.51.100.20",
                     HTTP_FORWARDED="for=198.51.100.21", HTTP_X_REAL_IP="198.51.100.22")
-                telemetry = send.call_args.args[1]
+                telemetry = json.loads(OutboxEvent.objects.order_by("-created_at").first().payload)
                 self.assertEqual(telemetry["ip_address"], "2001:db8::1")
                 self.assertEqual(telemetry["user_id"], str(account.employee_id))
                 self.assertEqual(telemetry["event_type"], event_type)
@@ -269,13 +271,13 @@ class PortalTelemetryTests(TestCase):
                 else:
                     self.assertContains(response, "The username or password is incorrect.")
                     self.assertNotIn(SESSION_KEY, client.session)
-            self.assertEqual(send.call_count, 3)
-            self.assertEqual(len({call.args[1]["event_id"] for call in send.call_args_list}), 3)
+            send.assert_not_called()
+            self.assertEqual(OutboxEvent.objects.count(), 3)
 
     @override_settings(PORTAL_SENTINEL=CONFIG)
     def test_unknown_incomplete_and_csrf_rejected_never_attempt_delivery(self):
         with (patch("employees.telemetry.unknown_attempts", UnknownAttemptCounter()) as counter,
-              patch("employees.telemetry.submit_event") as send, patch("employees.views.time.sleep")):
+              patch("employees.telemetry_transport.submit_event") as send, patch("employees.views.time.sleep")):
             unknown = self.client.post(self.post_url, {"username": "unknown", "password": self.password})
             self.assertContains(unknown, "The username or password is incorrect.")
             self.assertEqual(counter.snapshot(), 1)
@@ -284,12 +286,13 @@ class PortalTelemetryTests(TestCase):
             self.assertEqual(Client(enforce_csrf_checks=True).post(self.post_url, request).status_code, 403)
             self.assertEqual(counter.snapshot(), 1)
             send.assert_not_called()
+            self.assertFalse(OutboxEvent.objects.exists())
 
     @override_settings(PORTAL_SENTINEL=CONFIG)
-    def test_outage_is_logged_and_does_not_change_either_authentication_result(self):
+    def test_local_persistence_failure_does_not_change_either_authentication_result(self):
         with (patch("employees.telemetry_transport.HTTPConnection") as connect,
+              patch("employees.telemetry.enqueue", side_effect=OperationalError(CONFIG.api_key)),
               patch("employees.views.time.sleep"), self.assertLogs("employees.telemetry") as logs):
-            connect.return_value.connect.side_effect = ConnectionRefusedError(CONFIG.api_key)
             response = self.client.post(self.post_url, {
                 "username": self.employee.username, "password": self.password,
             })
@@ -303,15 +306,17 @@ class PortalTelemetryTests(TestCase):
             self.assertNotContains(failed, "connection_error")
             self.assertNotContains(failed, CONFIG.api_key)
             self.assertNotIn(SESSION_KEY, anonymous.session)
-        self.assertEqual(connect.call_count, 2)
+        connect.assert_not_called()
+        self.assertFalse(OutboxEvent.objects.exists())
         self.assertEqual(len(logs.output), 2)
-        self.assertIn("status=connection_error", logs.output[0])
+        self.assertIn("reason=persistence_error", logs.output[0])
         self.assertNotIn(CONFIG.api_key, str(logs.output))
 
     @override_settings(PORTAL_SENTINEL=None)
     def test_disabled_uses_no_http(self):
-        with patch("employees.telemetry.submit_event") as send:
+        with patch("employees.telemetry_transport.submit_event") as send:
             self.assertEqual(self.client.post(self.post_url, {
                 "username": self.employee.username, "password": self.password,
             }).status_code, 302)
             send.assert_not_called()
+            self.assertFalse(OutboxEvent.objects.exists())

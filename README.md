@@ -118,4 +118,4 @@ The separate Django employee portal supports controlled provisioning, real sign-
 
 ## Optional employee telemetry
 
-Task 009D can send real employee login outcomes from the Django portal to a disposable Sentinel instance. The [telemetry handover](docs/009D_TELEMETRY_HANDOVER.md) documents the two-server setup, source-bound producer key, and verification steps.
+Task 009E stores known employee authentication outcomes in a bounded portal outbox. An independent worker delivers the original v1 events, including an optional first-party browser identifier, to Sentinel. Use the [009E handover](docs/009E_RELIABLE_TELEMETRY_HANDOVER.md) to run the three processes against disposable databases and inspect the queue.

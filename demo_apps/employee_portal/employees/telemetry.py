@@ -1,4 +1,4 @@
-"""Map employee outcomes and record a single delivery disposition."""
+"""Map employee outcomes and persist a single local observation."""
 
 from datetime import timezone
 from ipaddress import ip_address
@@ -6,9 +6,12 @@ import logging
 from threading import Lock
 from time import monotonic
 
+from django.db import DatabaseError
+
+from .browser import DEVICE_ID
+from .outbox import enqueue
 from .outcomes import LoginOutcome
-from .telemetry_config import SentinelConfig
-from .telemetry_transport import DeliveryResult, submit_event
+from .telemetry_config import QueuePolicy, SentinelConfig
 
 logger = logging.getLogger("employees.telemetry")
 
@@ -52,7 +55,8 @@ def client_ip(peer: object) -> str | None:
         return None
 
 
-def canonical_event(outcome: LoginOutcome, *, source: str, peer: object) -> dict[str, str] | None:
+def canonical_event(outcome: LoginOutcome, *, source: str, peer: object,
+                    device_id: str | None = None) -> dict[str, str] | None:
     if outcome.employee_id is None:
         return None
     payload = {
@@ -66,12 +70,15 @@ def canonical_event(outcome: LoginOutcome, *, source: str, peer: object) -> dict
     address = client_ip(peer)
     if address is not None:
         payload["ip_address"] = address
+    if device_id is not None and DEVICE_ID.fullmatch(device_id):
+        payload["device_id"] = device_id
     if not outcome.succeeded:
         payload["failure_reason"] = "authentication_rejected"
     return payload
 
 
-def handle_outcome(outcome: LoginOutcome, config: SentinelConfig | None, *, peer: object) -> DeliveryResult | None:
+def handle_outcome(outcome: LoginOutcome, config: SentinelConfig | None, *, peer: object,
+                   policy: QueuePolicy, device_id: str | None = None) -> None:
     if outcome.employee_id is None:
         if unknown_attempts.increment() == 1:
             logger.info("unknown_login_window_started")
@@ -79,11 +86,10 @@ def handle_outcome(outcome: LoginOutcome, config: SentinelConfig | None, *, peer
     if config is None:
         return None
 
-    payload = canonical_event(outcome, source=config.source, peer=peer)
-    if payload is None:
-        return None
-    result = submit_event(config, payload)
-    level = logging.INFO if result.delivered else logging.WARNING
-    logger.log(level, "sentinel_delivery event_id=%s status=%s http_status=%s detection_available=%s",
-               result.event_id, result.status, result.http_status, result.detection_available)
-    return result
+    payload = canonical_event(outcome, source=config.source, peer=peer, device_id=device_id)
+    try:
+        status = enqueue(payload, config.binding, outcome.timestamp, policy)
+    except DatabaseError:
+        status = "persistence_error"
+    if status in {"queue_full", "persistence_error", "local_event_conflict"}:
+        logger.warning("outbox_enqueue_failed event_id=%s reason=%s", outcome.event_id, status)
