@@ -4,6 +4,8 @@ Sentinel ingests structured authentication events, evaluates them with determini
 
 Task 010A provides on-demand behavioural features from scoped authentication histories. The local developer utility shows the schema and fictional vectors using `python -m services.intelligence schema` and `python -m services.intelligence demo`. See the [feature schema](docs/BEHAVIOURAL_FEATURE_SCHEMA.md) and [verification handover](docs/010A_FEATURE_ENGINEERING_HANDOVER.md).
 
+Task 010B provides rebuildable account profiles with eligibility, baseline maturity and historical activity statistics. Run `python -m services.intelligence profile-demo` for fictional examples. [Profile schema](docs/BEHAVIOURAL_PROFILE_SCHEMA.md) · [Verification handover](docs/010B_BEHAVIOURAL_PROFILES_HANDOVER.md)
+
 ## Engineering Collaboration
 
 - **Person A (Daneesh):** Threat Detection Engine, Risk Scoring, Incident Correlation, Attack Simulator.

@@ -55,6 +55,25 @@ class AuthenticationEvent:
         return self.event_type == "LOGIN_SUCCESS"
 
 
+def scoped_unique_events(
+    events: Iterable[AuthenticationEvent],
+    namespace_id: str,
+    account_id: str,
+    *,
+    target: AuthenticationEvent | None = None,
+) -> dict[str, AuthenticationEvent]:
+    """Deduplicate canonical observations within one authorized scope."""
+    seen = {target.event_id: target} if target is not None else {}
+    for event in events:
+        if (event.quarantined or event.account_id != account_id
+                or event.namespace_id != namespace_id):
+            continue
+        previous = seen.setdefault(event.event_id, event)
+        if previous != event:
+            raise ValueError("Conflicting duplicate authentication event")
+    return seen
+
+
 @dataclass(frozen=True, slots=True)
 class HistoryContext:
     """Coverage supplied by the caller. Bounded coverage is contiguous to the target."""
@@ -90,17 +109,9 @@ class HistoryContext:
             raise ValueError("Quarantined events cannot be feature targets")
         if self.coverage_start is not None and self.coverage_start > target.timestamp:
             raise ValueError("History coverage starts after target")
-        seen = {target.event_id: target}
+        seen = scoped_unique_events(self.events, target.namespace_id, target.account_id, target=target)
         eligible = []
-        for event in self.events:
-            if (event.quarantined or event.account_id != target.account_id
-                    or event.namespace_id != target.namespace_id):
-                continue
-            if event.event_id in seen:
-                if seen[event.event_id] != event:
-                    raise ValueError("Conflicting duplicate authentication event")
-                continue
-            seen[event.event_id] = event
+        for event in seen.values():
             if event.timestamp < target.timestamp and (
                 self.coverage_start is None or event.timestamp >= self.coverage_start
             ):

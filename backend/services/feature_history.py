@@ -12,13 +12,13 @@ from backend.models.identity import AuthenticationNamespace, MonitoredAccount
 from services.intelligence.history_context import AuthenticationEvent, EventType, HistoryContext, utc
 
 _EVENT = LoginEvent.__table__.c
-_COLUMNS = (
+AUTHENTICATION_PROJECTION = (
     _EVENT.event_id, _EVENT.timestamp, _EVENT.event_type,
     _EVENT.device_id, _EVENT.ip_address, _EVENT.payload_hash,
 )
 
 
-def _event(row: RowMapping, namespace_id: str, account_id: str) -> AuthenticationEvent:
+def project_authentication_event(row: RowMapping, namespace_id: str, account_id: str) -> AuthenticationEvent:
     timestamp = row["timestamp"]
     # SQLite drops the offset from the canonical UTC timestamp on storage.
     if timestamp.tzinfo is None:
@@ -46,7 +46,7 @@ def load_feature_history(
     start = utc(history_start) if history_start is not None else None
     cutoff = utc(receipt_cutoff) if receipt_cutoff is not None else None
     target_query = (
-        select(*_COLUMNS)
+        select(*AUTHENTICATION_PROJECTION)
         .join(MonitoredAccount, _EVENT.account_id == MonitoredAccount.id)
         .join(AuthenticationNamespace, MonitoredAccount.namespace_id == AuthenticationNamespace.id)
         .where(
@@ -58,10 +58,10 @@ def load_feature_history(
         row = db.execute(target_query).mappings().one_or_none()
         if row is None:
             return None
-        target = _event(row, namespace_id, account_id)
+        target = project_authentication_event(row, namespace_id, account_id)
         if start is not None and start > target.timestamp:
             raise ValueError("History start is after target")
-        query = select(*_COLUMNS).where(
+        query = select(*AUTHENTICATION_PROJECTION).where(
             _EVENT.account_id == account_id,
             _EVENT.timestamp < target.timestamp,
             _EVENT.event_type.in_(("LOGIN_SUCCESS", "LOGIN_FAILURE")),
@@ -70,5 +70,7 @@ def load_feature_history(
             query = query.where(_EVENT.timestamp >= start)
         if cutoff is not None:
             query = query.where(_EVENT.created_at <= cutoff)
-        history = tuple(_event(prior, namespace_id, account_id) for prior in db.execute(query).mappings())
+        history = tuple(
+            project_authentication_event(prior, namespace_id, account_id) for prior in db.execute(query).mappings()
+        )
     return target, HistoryContext(history, start is None, start, cutoff)

@@ -219,7 +219,9 @@ def portal():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("schema", "demo", "benchmark", "portal"))
+    parser.add_argument("mode", choices=(
+        "schema", "demo", "benchmark", "portal", "profile-demo", "profile-benchmark", "profile-portal",
+    ))
     parser.add_argument("--repetitions", type=int, default=15)
     arguments = parser.parse_args()
     if arguments.repetitions < 2:
@@ -236,9 +238,21 @@ def main():
     elif arguments.mode == "benchmark":
         result = benchmark(arguments.repetitions)
         success = True
-    else:
+    elif arguments.mode == "portal":
         result = portal()
         success = result["passed"]
+    else:
+        from .profile_demo import benchmark_profiles, profile_scenarios, verify_portal_profiles
+
+        if arguments.mode == "profile-demo":
+            result = profile_scenarios()
+            success = all(scenario["passed"] for scenario in result.values())
+        elif arguments.mode == "profile-benchmark":
+            result = benchmark_profiles(arguments.repetitions)
+            success = all(sample["select_counts_stable"] for sample in result["results"])
+        else:
+            result = verify_portal_profiles()
+            success = result["passed"]
     print(json.dumps(result, indent=2, allow_nan=False))
     return 0 if success else 1
 

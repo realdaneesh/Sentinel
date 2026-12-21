@@ -12,6 +12,8 @@ Sentinel ingests structured authentication events, evaluates them using determin
 
 An internal on-demand path projects canonical authentication rows for one scoped account into `services.intelligence`. The read-only history adapter uses the account and event timestamp index. The feature extractor runs independently from the API and live detection pipeline. See the [behavioural feature schema](BEHAVIOURAL_FEATURE_SCHEMA.md).
 
+Historical profiling projects an account and its authentication history in one database statement, then evaluates the immutable in-memory snapshot at an explicit UTC boundary. Reusable snapshots avoid repeated reads during local replay. The profile path has no persistent derived state, writer locks or live ingestion hooks. [Behavioural profile schema](BEHAVIOURAL_PROFILE_SCHEMA.md)
+
 ```mermaid
 flowchart TD
     Client["Client / Auth Producer / Simulator"]
