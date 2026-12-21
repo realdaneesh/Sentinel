@@ -4,6 +4,8 @@ Proposed pipeline: authentication history → behavioural profiles → numerical
 
 ## Profiles and features
 
+Task 010A implements [the v1 feature schema](BEHAVIOURAL_FEATURE_SCHEMA.md) as pure computation over scoped event histories, with a read-only backend adapter for on-demand extraction. Its exact-IP and browser frequencies use unsmoothed successful-authentication counts, and its temporal features use UTC. The profile and detector designs below describe subsequent tasks. See the [implementation handover](010A_FEATURE_ENGINEERING_HANDOVER.md) for coverage, replay and benchmark results.
+
 Maintain one versioned profile per scoped Sentinel account. Build habitual distributions from prior eligible successful authentications. Maintain separate recent-attempt counters for successes and failures so bursts can be scored without teaching them as normal. Use bounded observation windows, counts, first and last seen timestamps, and coverage metadata. Define event time, ingest time, time-zone provenance, and observation availability for every feature. A configured organization time zone is sufficient for the first portal. Keep UTC storage, handle daylight-saving folds explicitly, and make working days configurable.
 
 | Feature | As-of computation |

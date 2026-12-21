@@ -125,3 +125,7 @@ The separate employee portal uses a confined SQLite database, portal-specific co
 The delivery worker uses an operator-selected endpoint and source-bound producer key, rejects redirects, and requires verified TLS for non-loopback endpoints. The [009D handover](009D_TELEMETRY_HANDOVER.md) records the transport baseline.
 
 The [009F verification report](009F_AUTHENTICATION_INTEGRATION_VERIFICATION.md) records the local HTTPS rehearsal, operator-access checks, data inventory and deployment gates. The [operations runbook](AUTHENTICATION_OPERATIONS_RUNBOOK.md) covers producer recovery, queue retention and consistent SQLite snapshots.
+
+## Behavioural features
+
+Task 010A reads approved authentication telemetry in one internal account and namespace. Numerical vectors exclude raw IPs, browser identifiers, operator actions and detection outcomes. Feature metadata carries opaque scope and event identifiers. Derived counts and temporal patterns can still reveal account routines, so apply restricted access and approved retention and export policies to feature artifacts. The utility uses fictional employees and disposable databases. The [feature schema](BEHAVIOURAL_FEATURE_SCHEMA.md) describes event-time safeguards and the limits of stored receipt time for historical replay.

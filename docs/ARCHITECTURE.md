@@ -10,6 +10,8 @@
 
 Sentinel ingests structured authentication events, evaluates them using deterministic rules and heuristic risk scoring, and makes correlated incidents and persisted alerts available through protected REST APIs.
 
+An internal on-demand path projects canonical authentication rows for one scoped account into `services.intelligence`. The read-only history adapter uses the account and event timestamp index. The feature extractor runs independently from the API and live detection pipeline. See the [behavioural feature schema](BEHAVIOURAL_FEATURE_SCHEMA.md).
+
 ```mermaid
 flowchart TD
     Client["Client / Auth Producer / Simulator"]

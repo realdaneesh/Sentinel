@@ -2,6 +2,8 @@
 
 Sentinel ingests structured authentication events, evaluates them with deterministic rules and explainable risk scoring, and correlates suspicious activity into incidents with alerts available to analysts through the API.
 
+Task 010A provides on-demand behavioural features from scoped authentication histories. The local developer utility shows the schema and fictional vectors using `python -m services.intelligence schema` and `python -m services.intelligence demo`. See the [feature schema](docs/BEHAVIOURAL_FEATURE_SCHEMA.md) and [verification handover](docs/010A_FEATURE_ENGINEERING_HANDOVER.md).
+
 ## Engineering Collaboration
 
 - **Person A (Daneesh):** Threat Detection Engine, Risk Scoring, Incident Correlation, Attack Simulator.
