@@ -221,6 +221,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=(
         "schema", "demo", "benchmark", "portal", "profile-demo", "profile-benchmark", "profile-portal",
+        "statistical-demo", "statistical-thresholds", "statistical-benchmark", "statistical-portal",
     ))
     parser.add_argument("--repetitions", type=int, default=15)
     arguments = parser.parse_args()
@@ -241,7 +242,7 @@ def main():
     elif arguments.mode == "portal":
         result = portal()
         success = result["passed"]
-    else:
+    elif arguments.mode.startswith("profile-"):
         from .profile_demo import benchmark_profiles, profile_scenarios, verify_portal_profiles
 
         if arguments.mode == "profile-demo":
@@ -252,6 +253,23 @@ def main():
             success = all(sample["select_counts_stable"] for sample in result["results"])
         else:
             result = verify_portal_profiles()
+            success = result["passed"]
+    elif arguments.mode == "statistical-benchmark":
+        from .statistical_benchmark import benchmark_statistics
+
+        result = benchmark_statistics(arguments.repetitions)
+        success = all(sample["select_counts_stable"] for sample in result["results"])
+    else:
+        from .statistical_demo import statistical_scenarios, threshold_evaluation, verify_statistical_portal
+
+        if arguments.mode == "statistical-demo":
+            result = statistical_scenarios()
+            success = all(scenario["passed"] for scenario in result.values())
+        elif arguments.mode == "statistical-thresholds":
+            result = threshold_evaluation()
+            success = True
+        else:
+            result = verify_statistical_portal()
             success = result["passed"]
     print(json.dumps(result, indent=2, allow_nan=False))
     return 0 if success else 1

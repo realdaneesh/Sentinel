@@ -6,6 +6,8 @@ Task 010A provides on-demand behavioural features from scoped authentication his
 
 Task 010B provides rebuildable account profiles with eligibility, baseline maturity and historical activity statistics. Run `python -m services.intelligence profile-demo` for fictional examples. [Profile schema](docs/BEHAVIOURAL_PROFILE_SCHEMA.md) · [Verification handover](docs/010B_BEHAVIOURAL_PROFILES_HANDOVER.md)
 
+Task 010C provides internal statistical comparisons for unusual UTC hours and high authentication activity. Run `python -m services.intelligence statistical-demo` for fictional findings and abstentions. [Statistical schema](docs/STATISTICAL_ANOMALY_SCHEMA.md) · [Verification handover](docs/010C_STATISTICAL_ANOMALY_HANDOVER.md)
+
 ## Engineering Collaboration
 
 - **Person A (Daneesh):** Threat Detection Engine, Risk Scoring, Incident Correlation, Attack Simulator.

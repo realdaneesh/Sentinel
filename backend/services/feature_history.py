@@ -1,10 +1,9 @@
 """Read-only scoped history projection for on-demand feature extraction."""
 
 from datetime import datetime, timezone
-from typing import cast
+from typing import Any, Mapping, cast
 
 from sqlalchemy import select
-from sqlalchemy.engine import RowMapping
 from sqlalchemy.orm import Session
 
 from backend.models.event import LoginEvent
@@ -18,7 +17,7 @@ AUTHENTICATION_PROJECTION = (
 )
 
 
-def project_authentication_event(row: RowMapping, namespace_id: str, account_id: str) -> AuthenticationEvent:
+def project_authentication_event(row: Mapping[str, Any], namespace_id: str, account_id: str) -> AuthenticationEvent:
     timestamp = row["timestamp"]
     # SQLite drops the offset from the canonical UTC timestamp on storage.
     if timestamp.tzinfo is None:
