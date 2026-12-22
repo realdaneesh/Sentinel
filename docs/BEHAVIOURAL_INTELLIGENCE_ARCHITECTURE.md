@@ -4,6 +4,10 @@ Proposed pipeline: authentication history → behavioural profiles → numerical
 
 ## Profiles and features
 
+Task 010A implements [the v1 feature schema](BEHAVIOURAL_FEATURE_SCHEMA.md) as pure computation over scoped event histories, with a read-only backend adapter for on-demand extraction. Its exact-IP and browser frequencies use unsmoothed successful-authentication counts, and its temporal features use UTC. The profile and detector designs below describe subsequent tasks. See the [implementation handover](010A_FEATURE_ENGINEERING_HANDOVER.md) for coverage, replay and benchmark results.
+
+Task 010B implements [the v1 historical profile](BEHAVIOURAL_PROFILE_SCHEMA.md) with scoped read snapshots and in-memory replay. Ordinary successes can be candidates under the default development policy. Explicit admission, holds and reversible exclusions are available to trusted callers. Per-family maturity describes available evidence. Persistent profiles and organization-local hour distributions remain future design work. The internal statistical comparisons are described below. [Task 010B handover](010B_BEHAVIOURAL_PROFILES_HANDOVER.md)
+
 Maintain one versioned profile per scoped Sentinel account. Build habitual distributions from prior eligible successful authentications. Maintain separate recent-attempt counters for successes and failures so bursts can be scored without teaching them as normal. Use bounded observation windows, counts, first and last seen timestamps, and coverage metadata. Define event time, ingest time, time-zone provenance, and observation availability for every feature. A configured organization time zone is sufficient for the first portal. Keep UTC storage, handle daylight-saving folds explicitly, and make working days configurable.
 
 | Feature | As-of computation |
@@ -28,6 +32,8 @@ Cold-start accounts continue to get existing rule coverage. Gate maturity-depend
 Compute features before profile updates. Admit habitual observations only after a configurable eligibility window and a controlled policy check. Quarantine suspected compromise and review or reverse updates when analyst labels arrive. Limit per-identity influence with rolling/window bounds and cap repetitive activity in summary and training data. Screen known attack/simulation periods, duplicate deliveries and poor-coverage records. Measure contamination sensitivity, since unlabelled successful attacks can enter training and excluding every rare legitimate pattern can bias the model.
 
 ## Statistical baseline and model
+
+Task 010C implements internal UTC hour and high-activity comparisons with explicit abstention. Timing uses a smoothed circular hour histogram from candidate successes. Activity uses equal-length, covered windows disjoint from the observed hour. Conditional weekday comparisons and integration into risk decisions remain future work. [Statistical schema](STATISTICAL_ANOMALY_SCHEMA.md) · [Verification handover](010C_STATISTICAL_ANOMALY_HANDOVER.md)
 
 Start with transparent smoothed hour/browser frequencies, recent-count quantiles or robust median deviations, and interpretable minimum-history gates. Shadow-test a shared Isolation Forest over per-account numerical deviation features. Use a shared model within an approved training boundary to pool data while each account supplies its own expected behaviour. Exclude raw account identifiers, cookie values and IP strings from the model vector. Per-account models would need more data and operational support. A single global raw-behaviour baseline would lose account context. Local Outlier Factor in novelty mode is an optional held-out comparison. Autoencoders are a future extension if meaningful improvement justifies their complexity. See [scikit-learn novelty and outlier detection](https://scikit-learn.org/stable/modules/outlier_detection.html).
 

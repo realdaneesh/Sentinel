@@ -10,6 +10,12 @@
 
 Sentinel ingests structured authentication events, evaluates them using deterministic rules and heuristic risk scoring, and makes correlated incidents and persisted alerts available through protected REST APIs.
 
+An internal on-demand path projects canonical authentication rows for one scoped account into `services.intelligence`. The read-only history adapter uses the account and event timestamp index. The feature extractor runs independently from the API and live detection pipeline. See the [behavioural feature schema](BEHAVIOURAL_FEATURE_SCHEMA.md).
+
+Historical profiling projects an account and its authentication history in one database statement, then evaluates the immutable in-memory snapshot at an explicit UTC boundary. Reusable snapshots avoid repeated reads during local replay. The profile path has no persistent derived state, writer locks or live ingestion hooks. [Behavioural profile schema](BEHAVIOURAL_PROFILE_SCHEMA.md)
+
+The internal statistical service loads a target and scoped history in one statement, then derives compatible features, profile and reference intervals from that snapshot. It returns versioned evidence and explanations on demand. Statistical evaluation is independent of live rules, scoring and incident processing. [Statistical anomaly schema](STATISTICAL_ANOMALY_SCHEMA.md)
+
 ```mermaid
 flowchart TD
     Client["Client / Auth Producer / Simulator"]

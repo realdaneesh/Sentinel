@@ -125,3 +125,11 @@ The separate employee portal uses a confined SQLite database, portal-specific co
 The delivery worker uses an operator-selected endpoint and source-bound producer key, rejects redirects, and requires verified TLS for non-loopback endpoints. The [009D handover](009D_TELEMETRY_HANDOVER.md) records the transport baseline.
 
 The [009F verification report](009F_AUTHENTICATION_INTEGRATION_VERIFICATION.md) records the local HTTPS rehearsal, operator-access checks, data inventory and deployment gates. The [operations runbook](AUTHENTICATION_OPERATIONS_RUNBOOK.md) covers producer recovery, queue retention and consistent SQLite snapshots.
+
+## Behavioural features
+
+Task 010A reads approved authentication telemetry in one internal account and namespace. Numerical vectors exclude raw IPs, browser identifiers, operator actions and detection outcomes. Feature metadata carries opaque scope and event identifiers. Derived counts and temporal patterns can still reveal account routines, so apply restricted access and approved retention and export policies to feature artifacts. The utility uses fictional employees and disposable databases. The [feature schema](BEHAVIOURAL_FEATURE_SCHEMA.md) describes event-time safeguards and the limits of stored receipt time for historical replay.
+
+Task 010B profiles contain scoped browser identifiers, IP histories and authentication routines. Restrict whole-profile access, exports and retention to approved purposes. Eligibility controls support scoped holds, exclusions and reversals. The default development mode treats ordinary successes as candidates, which can include activity by another person with valid credentials. Explicit admission requires a trusted authorized source before real employee use. Alerts, dispositions and successful sign-ins do not establish identity. [Profile policy and privacy boundaries](BEHAVIOURAL_PROFILE_SCHEMA.md)
+
+Task 010C statistical evidence can expose account routines even without raw browser or IP identifiers. Keep comparisons internal and apply approved access, purpose, employee notice, retention and export policies. Schedule changes can cause deviations, and a cold-start comparison can abstain. Statistical outputs have no automatic blocking, disciplinary or scoring effect. [Statistical interpretation and availability limits](STATISTICAL_ANOMALY_SCHEMA.md)

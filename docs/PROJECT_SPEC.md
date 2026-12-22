@@ -13,13 +13,16 @@ Sentinel is an authentication-focused identity threat detection and monitoring p
 
 ## Current capabilities
 
-| Status | Capability verified through Task 009B |
+| Status | Capability |
 | --- | --- |
 | Implemented | Canonical v1 authentication events, authenticated HTTP ingestion, durable event storage, event-ID replay and conflict detection, and synthetic scenarios via CLI and restricted API. |
 | Implemented | Failed-login bursts, unfamiliar device ID and IP on successful authentication, deterministic risk scoring with reasons, and burst-plus-novelty incident correlation. |
 | Implemented | FastAPI, SQLAlchemy, Alembic through `0003`, Sentinel operator JWT/RBAC, producer key provisioning/rotation/revocation, and event, incident and alert APIs. |
 | Implemented | Separate transactions for event acceptance and detection reconciliation, historical incident handling, alert acknowledgement, supported analyst audit writes, and local reevaluation for due and failed events. SQLite has regression coverage. The backend review records earlier disposable PostgreSQL verification. |
 | Implemented | Producer bindings, detection and incident state are scoped to monitored accounts. Requests are bounded and authenticated producers share their quota across ingestion routes. |
+| Implemented | On-demand, versioned numerical features for scoped authentication histories with explicit missingness, temporal coverage and replay provenance. [Task 010A feature schema](BEHAVIOURAL_FEATURE_SCHEMA.md) |
+| Implemented | On-demand historical account profiles with UTC distributions, separate observed and candidate statistics, reversible candidate eligibility, per-family maturity and deterministic lineage. [Task 010B profile schema](BEHAVIOURAL_PROFILE_SCHEMA.md) |
+| Implemented | Internal statistical comparisons of UTC authentication hours and high observed activity with explicit evidence gates, abstentions and read-only lineage. [Task 010C statistical schema](STATISTICAL_ANOMALY_SCHEMA.md) |
 | Partial | Operators can trigger detection recovery, and later ingestion can reevaluate an affected account. Analyst roles have installation-wide read access. Alerts are persisted for API consumers. |
 | Planned | Live website and Windows acquisition, browser recognition, network and approximate location analysis, behavioural profiles, statistical and ML anomalies, hybrid scoring, structured analyst feedback, evaluation, and controlled retraining. |
 
