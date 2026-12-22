@@ -76,7 +76,7 @@ def scoped_unique_events(
 
 @dataclass(frozen=True, slots=True)
 class HistoryContext:
-    """Coverage supplied by the caller. Bounded coverage is contiguous to the target."""
+    """Reusable observation snapshot. Bounded coverage is contiguous to the target."""
 
     events: Iterable[AuthenticationEvent]
     complete_available_history: bool = False
@@ -92,6 +92,8 @@ class HistoryContext:
             object.__setattr__(self, "coverage_start", utc(self.coverage_start))
         if self.receipt_cutoff is not None:
             object.__setattr__(self, "receipt_cutoff", utc(self.receipt_cutoff))
+        # Freeze the supplied projection once so repeated consumers see the same rows.
+        object.__setattr__(self, "events", tuple(self.events))
 
     @property
     def coverage(self) -> str:

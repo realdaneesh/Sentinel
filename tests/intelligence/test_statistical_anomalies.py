@@ -3,7 +3,7 @@
 from dataclasses import replace
 from datetime import timedelta, timezone
 import json
-from math import fsum
+from math import fsum, ulp
 
 import pytest
 
@@ -62,6 +62,27 @@ def test_hour_kernel_wraps_normalizes_and_preserves_modes():
     assert masses[23] == masses[1] and masses[12] > masses[2]
     assert hour_masses((10,) * 24, 0.5) == (1 / 24,) * 24
     assert hour_masses((0,) * 24, 0.5) == (1 / 24,) * 24
+
+
+def test_positive_smoothing_survives_float_underflow():
+    minimum = ulp(0.0)
+    config = StatisticalConfig(hour_smoothing=minimum)
+    masses = hour_masses((30,) + (0,) * 23, config.hour_smoothing)
+    assert min(masses) == minimum
+    assert fsum(masses) == pytest.approx(1.0)
+
+
+def test_one_shot_and_mutable_histories_are_stable_across_evidence_layers():
+    target = target_at()
+    events = list(habits(target))
+    context = HistoryContext(iter(events), complete_available_history=True)
+    mutable_source = HistoryContext(events, complete_available_history=True)
+    features = extract_features(target, context)
+    profile = build_profile(ACCOUNT, context, target.timestamp)
+    events.clear()
+    result = evaluate_statistical_anomalies(target, context, features=features, profile=profile)
+    assert features.features["prior_successful_login_count"] == profile.eligibility.observed_successes == 36
+    assert result.to_json() == evaluate_statistical_anomalies(target, mutable_source).to_json()
 
 
 def test_temporal_personalization_weekends_and_identifier_missingness():

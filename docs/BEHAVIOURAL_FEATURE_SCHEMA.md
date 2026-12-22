@@ -4,6 +4,8 @@
 
 ## Event time and coverage
 
+`HistoryContext` freezes its supplied projected observations when constructed. Reuse the context across feature, profile and statistical calls to keep all consumers on the same rows. Use a fresh context for newly arrived observations.
+
 - `T` is the target's original authentication instant in UTC. A window of duration `w` covers `[T − w, T)`. Windows are 300, 900, 3600, 86400, 604800 and 2592000 seconds. The target, future events and equal-time peers are excluded from every historical calculation.
 - `A(w)`, `S(w)` and `F(w)` count eligible attempts, successes and failures in a window. `O(field, w)` counts successes with a usable identifier for that field. `M(field, w)` counts the subset of those successes whose identifier matches the target.
 - Complete coverage means all available eligible rows at the selected storage snapshot or receipt cutoff. Bounded coverage asserts a contiguous range from the supplied lower bound to the target. A window is covered when the lower bound reaches its lower edge or available history is complete. Unknown coverage allows observed positive evidence and observed age, while leaving counts, last-seen gaps, streak and negative familiarity claims unavailable. Late delivery, retention or omitted sources can limit what any supplied snapshot represents.

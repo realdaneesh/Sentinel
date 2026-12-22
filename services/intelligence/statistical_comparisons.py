@@ -1,6 +1,7 @@
 """Personalized UTC hour and upper-tail authentication activity comparisons."""
 
 from datetime import datetime, timedelta
+from math import ulp
 
 from .feature_schema import WINDOWS, FeatureResult
 from .history_context import AuthenticationEvent, HistoryContext
@@ -24,9 +25,10 @@ ABSTENTION_EXPLANATIONS = {
 
 def hour_masses(counts: tuple[int, ...], alpha: float) -> tuple[float, ...]:
     denominator = sum(counts) + 24 * alpha
+    smallest_mass = ulp(0.0)
     return tuple(
-        (0.25 * counts[(hour - 1) % 24] + 0.5 * counts[hour]
-         + 0.25 * counts[(hour + 1) % 24] + alpha) / denominator
+        max(smallest_mass, (0.25 * counts[(hour - 1) % 24] + 0.5 * counts[hour]
+                            + 0.25 * counts[(hour + 1) % 24] + alpha) / denominator)
         for hour in range(24)
     )
 
