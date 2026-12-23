@@ -37,3 +37,4 @@ secrets/
 
 # Offline fictional dataset artifacts
 /ml-datasets/
+/ml-models/

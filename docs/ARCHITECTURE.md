@@ -263,6 +263,8 @@ The [authentication telemetry architecture](AUTHENTICATION_TELEMETRY_ARCHITECTUR
 
 Task 011A builds versioned numerical rows from fictional scoped authentication projections. A target's event time and controlled visibility determine which observations can feed the existing feature, profile and statistical calculations. The offline CLI separates numerical rows, lineage, independent labels and fitted preprocessing. It operates outside ingestion and detection. [Dataset schema](ML_DATASET_SCHEMA.md) · [Verification handover](011A_ML_DATASET_HANDOVER.md)
 
+Task 011B validates those datasets and fits configurable base and statistical Isolation Forest experiments using frozen training-only preprocessing. The standalone tool writes and verifies local model artifacts and emits continuous scores with evidence availability. Training and scoring use optional Python dependencies confined to the offline tooling. [Model schema](ML_MODEL_SCHEMA.md) · [Model handover](011B_ISOLATION_FOREST_HANDOVER.md)
+
 ## Task 009B identity and admission
 
 Revision `0004` adds an operator-managed namespace registry, unique source aliases and

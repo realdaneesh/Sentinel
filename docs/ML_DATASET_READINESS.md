@@ -4,6 +4,8 @@ Phase 010 provides numerical features, per-account history summaries and descrip
 
 This assessment records the Phase 010 starting point. The implemented feature selection, controlled availability contract, artifact validation and measured replay limitations are in the [Task 011A dataset schema](ML_DATASET_SCHEMA.md) and [verification handover](011A_ML_DATASET_HANDOVER.md).
 
+Task 011B verified the same development fingerprint and froze both primary Isolation Forest experiments on its normal-only training cohort. The next evaluation should preserve its partition boundaries and supplement the test split with an independently defined cold-start challenge. [Model and evaluation handover](011B_ISOLATION_FOREST_HANDOVER.md)
+
 ## Candidate feature inventory
 
 Each row describes related candidates. Keep a stable ordered manifest with a unit, version, missing policy, source snapshot identifier and scoring instant for each column. The precise field names and formulas are in the [feature schema](BEHAVIOURAL_FEATURE_SCHEMA.md), [profile schema](BEHAVIOURAL_PROFILE_SCHEMA.md) and [statistical schema](STATISTICAL_ANOMALY_SCHEMA.md).
