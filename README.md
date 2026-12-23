@@ -93,6 +93,8 @@ database adoption path, transaction policy, and recovery limits are in
 - [Task 011A dataset handover and local commands](docs/011A_ML_DATASET_HANDOVER.md)
 - [Offline Isolation Forest model and scoring schema](docs/ML_MODEL_SCHEMA.md)
 - [Task 011B model handover and local commands](docs/011B_ISOLATION_FOREST_HANDOVER.md)
+- [Offline model evaluation and calibration](docs/011C_MODEL_EVALUATION_HANDOVER.md)
+- [Controlled detection effectiveness report](docs/ML_DETECTION_EFFECTIVENESS_REPORT.md)
 - [Product specification](docs/PROJECT_SPEC.md)
 - [Authentication telemetry architecture](docs/AUTHENTICATION_TELEMETRY_ARCHITECTURE.md)
 - [Behavioural intelligence architecture](docs/BEHAVIOURAL_INTELLIGENCE_ARCHITECTURE.md)

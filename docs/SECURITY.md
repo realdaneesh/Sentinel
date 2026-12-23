@@ -143,3 +143,7 @@ Real employee collection, approved access and export destinations, retention, an
 ## Offline model artifacts
 
 Keep the `ml-models/` store on the controlled development machine with access restricted to experiment operators. Treat model state, fitted preprocessing and provenance as sensitive derived data. Load only artifacts from an approved local run with a fingerprint recorded independently at training time. A matching checksum stored beside an artifact does not authenticate it. Export, retention exceptions, real employee use and cross-tenant pooling require separate owner approval. Delete approved named artifacts when retention expires. [Model loading and score contract](ML_MODEL_SCHEMA.md)
+
+## Offline model evaluation
+
+Keep detailed `ml-evaluations/` reports local to approved experiment operators. Separately recorded plan fingerprints bind thresholds and memberships to the approved experiment. Treat derived behavioural evidence and scoped references as sensitive. Verify the purpose, retention and authorized recipients before any export. Delete only approved named outputs at the end of retention. The experiment supplies no authority for production scoring, authentication blocking or employee decisions. [Evaluation contract](ML_EVALUATION_SCHEMA.md)

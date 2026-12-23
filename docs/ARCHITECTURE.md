@@ -265,6 +265,8 @@ Task 011A builds versioned numerical rows from fictional scoped authentication p
 
 Task 011B validates those datasets and fits configurable base and statistical Isolation Forest experiments using frozen training-only preprocessing. The standalone tool writes and verifies local model artifacts and emits continuous scores with evidence availability. Training and scoring use optional Python dependencies confined to the offline tooling. [Model schema](ML_MODEL_SCHEMA.md) · [Model handover](011B_ISOLATION_FOREST_HANDOVER.md)
 
+Task 011C loads only the frozen artifacts for independent evaluation, publishes a validation-derived plan and reads its approved fingerprint before test scoring. It replays existing rule and statistical functions offline and publishes detailed local reports under an ignored artifact root. The measured evidence supports shadow-only work in Task 012. [Evaluation schema](ML_EVALUATION_SCHEMA.md) · [Integration readiness](HYBRID_DETECTION_READINESS.md)
+
 ## Task 009B identity and admission
 
 Revision `0004` adds an operator-managed namespace registry, unique source aliases and

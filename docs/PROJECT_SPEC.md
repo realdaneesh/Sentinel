@@ -25,6 +25,7 @@ Sentinel is an authentication-focused identity threat detection and monitoring p
 | Implemented | Internal statistical comparisons of UTC authentication hours and high observed activity with explicit evidence gates, abstentions and read-only lineage. [Task 010C statistical schema](STATISTICAL_ANOMALY_SCHEMA.md) |
 | Implemented | Internal offline datasets for controlled post-authentication experiments, with point-in-time features, chronological splits and training-only preprocessing. [Task 011A dataset schema](ML_DATASET_SCHEMA.md) |
 | Implemented | Offline Isolation Forest training, trusted local model artifacts and continuous anomaly scoring for fictional authentication experiments. [Task 011B model schema](ML_MODEL_SCHEMA.md) |
+| Implemented | Offline validation calibration and independent test evaluation of frozen models, with event and episode comparisons against existing detection methods. [Task 011C effectiveness report](ML_DETECTION_EFFECTIVENESS_REPORT.md) |
 | Partial | Operators can trigger detection recovery, and later ingestion can reevaluate an affected account. Analyst roles have installation-wide read access. Alerts are persisted for API consumers. |
 | Planned | Live website and Windows acquisition, browser recognition, network and approximate location analysis, behavioural profiles, statistical and ML anomalies, hybrid scoring, structured analyst feedback, evaluation, and controlled retraining. |
 
