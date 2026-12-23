@@ -2,6 +2,8 @@
 
 Phase 010 provides numerical features, per-account history summaries and descriptive statistical comparisons. Task 011A can design and verify a dataset contract and point-in-time joins on fictional or controlled data. Real retrospective evaluation requires approved inputs and evidence of what was available at each decision.
 
+This assessment records the Phase 010 starting point. The implemented feature selection, controlled availability contract, artifact validation and measured replay limitations are in the [Task 011A dataset schema](ML_DATASET_SCHEMA.md) and [verification handover](011A_ML_DATASET_HANDOVER.md).
+
 ## Candidate feature inventory
 
 Each row describes related candidates. Keep a stable ordered manifest with a unit, version, missing policy, source snapshot identifier and scoring instant for each column. The precise field names and formulas are in the [feature schema](BEHAVIOURAL_FEATURE_SCHEMA.md), [profile schema](BEHAVIOURAL_PROFILE_SCHEMA.md) and [statistical schema](STATISTICAL_ANOMALY_SCHEMA.md).

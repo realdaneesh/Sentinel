@@ -259,6 +259,10 @@ See FINAL_BACKEND_REVIEW.md for current verification and limitations and BACKEND
 
 The [authentication telemetry architecture](AUTHENTICATION_TELEMETRY_ARCHITECTURE.md) records current cross-source identity findings and proposed live integrations. The [roadmap](DEVELOPMENT_ROADMAP.md) and [security gates](SECURITY.md#real-world-telemetry-gates-task-009a) describe when to connect an authentication source.
 
+## Offline authentication datasets
+
+Task 011A builds versioned numerical rows from fictional scoped authentication projections. A target's event time and controlled visibility determine which observations can feed the existing feature, profile and statistical calculations. The offline CLI separates numerical rows, lineage, independent labels and fitted preprocessing. It operates outside ingestion and detection. [Dataset schema](ML_DATASET_SCHEMA.md) · [Verification handover](011A_ML_DATASET_HANDOVER.md)
+
 ## Task 009B identity and admission
 
 Revision `0004` adds an operator-managed namespace registry, unique source aliases and

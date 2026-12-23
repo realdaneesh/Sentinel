@@ -89,6 +89,8 @@ database adoption path, transaction policy, and recovery limits are in
 
 ## Documentation Links
 
+- [Offline authentication dataset schema](docs/ML_DATASET_SCHEMA.md)
+- [Task 011A dataset handover and local commands](docs/011A_ML_DATASET_HANDOVER.md)
 - [Product specification](docs/PROJECT_SPEC.md)
 - [Authentication telemetry architecture](docs/AUTHENTICATION_TELEMETRY_ARCHITECTURE.md)
 - [Behavioural intelligence architecture](docs/BEHAVIOURAL_INTELLIGENCE_ARCHITECTURE.md)

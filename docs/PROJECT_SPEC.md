@@ -23,6 +23,7 @@ Sentinel is an authentication-focused identity threat detection and monitoring p
 | Implemented | On-demand, versioned numerical features for scoped authentication histories with explicit missingness, temporal coverage and replay provenance. [Task 010A feature schema](BEHAVIOURAL_FEATURE_SCHEMA.md) |
 | Implemented | On-demand historical account profiles with UTC distributions, separate observed and candidate statistics, reversible candidate eligibility, per-family maturity and deterministic lineage. [Task 010B profile schema](BEHAVIOURAL_PROFILE_SCHEMA.md) |
 | Implemented | Internal statistical comparisons of UTC authentication hours and high observed activity with explicit evidence gates, abstentions and read-only lineage. [Task 010C statistical schema](STATISTICAL_ANOMALY_SCHEMA.md) |
+| Implemented | Internal offline datasets for controlled post-authentication experiments, with point-in-time features, chronological splits and training-only preprocessing. [Task 011A dataset schema](ML_DATASET_SCHEMA.md) |
 | Partial | Operators can trigger detection recovery, and later ingestion can reevaluate an affected account. Analyst roles have installation-wide read access. Alerts are persisted for API consumers. |
 | Planned | Live website and Windows acquisition, browser recognition, network and approximate location analysis, behavioural profiles, statistical and ML anomalies, hybrid scoring, structured analyst feedback, evaluation, and controlled retraining. |
 
