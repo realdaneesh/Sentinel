@@ -1,0 +1,12 @@
+# Optional offline model environment. Install with --only-binary=:all:.
+numpy==2.5.5
+scipy==1.18.1
+scikit-learn==1.10.0
+skops==0.16.0
+joblib==1.6.0
+threadpoolctl==3.8.0
+narwhals==2.31.0
+cloudpickle==3.1.3
+packaging==26.3
+prettytable==3.19.0
+wcwidth==0.9.6

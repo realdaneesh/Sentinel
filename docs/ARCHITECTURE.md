@@ -259,6 +259,14 @@ See FINAL_BACKEND_REVIEW.md for current verification and limitations and BACKEND
 
 The [authentication telemetry architecture](AUTHENTICATION_TELEMETRY_ARCHITECTURE.md) records current cross-source identity findings and proposed live integrations. The [roadmap](DEVELOPMENT_ROADMAP.md) and [security gates](SECURITY.md#real-world-telemetry-gates-task-009a) describe when to connect an authentication source.
 
+## Offline authentication datasets
+
+Task 011A builds versioned numerical rows from fictional scoped authentication projections. A target's event time and controlled visibility determine which observations can feed the existing feature, profile and statistical calculations. The offline CLI separates numerical rows, lineage, independent labels and fitted preprocessing. It operates outside ingestion and detection. [Dataset schema](ML_DATASET_SCHEMA.md) · [Verification handover](011A_ML_DATASET_HANDOVER.md)
+
+Task 011B validates those datasets and fits configurable base and statistical Isolation Forest experiments using frozen training-only preprocessing. The standalone tool writes and verifies local model artifacts and emits continuous scores with evidence availability. Training and scoring use optional Python dependencies confined to the offline tooling. [Model schema](ML_MODEL_SCHEMA.md) · [Model handover](011B_ISOLATION_FOREST_HANDOVER.md)
+
+Task 011C loads only the frozen artifacts for independent evaluation, publishes a validation-derived plan and reads its approved fingerprint before test scoring. It replays existing rule and statistical functions offline and publishes detailed local reports under an ignored artifact root. The measured evidence supports shadow-only work in Task 012. [Evaluation schema](ML_EVALUATION_SCHEMA.md) · [Integration readiness](HYBRID_DETECTION_READINESS.md)
+
 ## Task 009B identity and admission
 
 Revision `0004` adds an operator-managed namespace registry, unique source aliases and

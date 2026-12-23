@@ -133,3 +133,17 @@ Task 010A reads approved authentication telemetry in one internal account and na
 Task 010B profiles contain scoped browser identifiers, IP histories and authentication routines. Restrict whole-profile access, exports and retention to approved purposes. Eligibility controls support scoped holds, exclusions and reversals. The default development mode treats ordinary successes as candidates, which can include activity by another person with valid credentials. Explicit admission requires a trusted authorized source before real employee use. Alerts, dispositions and successful sign-ins do not establish identity. [Profile policy and privacy boundaries](BEHAVIOURAL_PROFILE_SCHEMA.md)
 
 Task 010C statistical evidence can expose account routines even without raw browser or IP identifiers. Keep comparisons internal and apply approved access, purpose, employee notice, retention and export policies. Schedule changes can cause deviations, and a cold-start comparison can abstain. Statistical outputs have no automatic blocking, disciplinary or scoring effect. [Statistical interpretation and availability limits](STATISTICAL_ANOMALY_SCHEMA.md)
+
+## Offline authentication datasets
+
+Task 011A uses fictional or explicitly controlled authentication projections. Keep corpus files and dataset outputs on the controlled development machine with access limited to the experiment team. Corpus files may include fictional browser IDs and documentation-range IPs. Numerical arrays omit identifiers, while separate lineage and derived timing can still reveal routines. Keep credentials, password hashes, cookies, tokens, personal files and unrelated activity out of every artifact. Approve any external export separately and delete experiment artifacts after their approved retention period.
+
+Real employee collection, approved access and export destinations, retention, and real namespace pooling require a separate owner decision. Existing stored timestamps cannot prove historical committed visibility. Dataset artifacts are for offline experiment preparation and confer no authority for automated blocking or employment decisions. [Dataset schema and availability contract](ML_DATASET_SCHEMA.md)
+
+## Offline model artifacts
+
+Keep the `ml-models/` store on the controlled development machine with access restricted to experiment operators. Treat model state, fitted preprocessing and provenance as sensitive derived data. Load only artifacts from an approved local run with a fingerprint recorded independently at training time. A matching checksum stored beside an artifact does not authenticate it. Export, retention exceptions, real employee use and cross-tenant pooling require separate owner approval. Delete approved named artifacts when retention expires. [Model loading and score contract](ML_MODEL_SCHEMA.md)
+
+## Offline model evaluation
+
+Keep detailed `ml-evaluations/` reports local to approved experiment operators. Separately recorded plan fingerprints bind thresholds and memberships to the approved experiment. Treat derived behavioural evidence and scoped references as sensitive. Verify the purpose, retention and authorized recipients before any export. Delete only approved named outputs at the end of retention. The experiment supplies no authority for production scoring, authentication blocking or employee decisions. [Evaluation contract](ML_EVALUATION_SCHEMA.md)

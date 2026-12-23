@@ -34,3 +34,8 @@ sentinel.db
 secrets/
 *.pem
 *.key
+
+# Offline fictional dataset artifacts
+/ml-datasets/
+/ml-models/
+/ml-evaluations/
